@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: random_picker_wheel
+      POSTGRES_USER: wheel
+      POSTGRES_PASSWORD: wheel
+    ports:
+      - '127.0.0.1:5437:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+volumes:
+  postgres-data:

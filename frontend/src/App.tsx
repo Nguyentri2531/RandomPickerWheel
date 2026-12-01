@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
+import { createDraw, rankPoints, readDraw } from './api'
+import type { DrawResult, Player, Rank } from './api'
+
+const colors = ['#e4f09a', '#b0d8ca', '#f6d38f', '#d4c9ee']
+const demoNames = [
+  'An', 'Bảo', 'Chi', 'Dũng', 'Giang', 'Hà', 'Hiếu', 'Khánh',
+  'Lan', 'Linh', 'Minh', 'Nam', 'Phúc', 'Quân', 'Thảo', 'Vy',
+]
+const ranks = Object.keys(rankPoints) as Rank[]
+
+function savedId() {
+  return new URLSearchParams(window.location.search).get('ket-qua')
+}
+
+function resultUrl(id: string) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('ket-qua', id)
+  return url.toString()
+}
+
+export default function App() {
+  const [teamCount, setTeamCount] = useState(4)
+  const [teamSize, setTeamSize] = useState(4)
+  const [players, setPlayers] = useState<(Player & { key: number })[]>([])
+  const [name, setName] = useState('')
+  const [rank, setRank] = useState<Rank>('B')
+  const [result, setResult] = useState<DrawResult | null>(null)
+  const [pending, setPending] = useState(false)
+  const [loading, setLoading] = useState(() => !!savedId())
+  const [error, setError] = useState('')
+  const [shareMessage, setShareMessage] = useState('')
+  const [turn, setTurn] = useState(0)
+  const nextKey = useRef(0)
+
+  useEffect(() => {
+    const id = savedId()
+    if (!id) return
+    const controller = new AbortController()
+    readDraw(id, controller.signal)
+      .then((draw) => {
+        if (!controller.signal.aborted) setResult(draw)
+      })
+      .catch((reason: Error) => {
+        if (!controller.signal.aborted) setError(reason.message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
+
+  const capacity = teamCount * teamSize
+  const validCapacity = Number.isInteger(teamCount) && Number.isInteger(teamSize)
+    && teamCount >= 2 && teamCount <= 16 && teamSize >= 1 && teamSize <= 16 && capacity <= 32
+  const ready = validCapacity && players.length === capacity
+  const slices = Number.isInteger(teamCount) && teamCount >= 2 && teamCount <= 16 ? teamCount : 4
+  const gradient = Array.from({ length: slices }, (_, index) =>
+    colors[index % colors.length] + ' ' + (index * 360 / slices) + 'deg ' + ((index + 1) * 360 / slices) + 'deg',
+  ).join(', ')
+
+  function addPlayer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!name.trim() || players.length >= 32) return
+    setPlayers([...players, { key: nextKey.current++, name: name.trim(), rank }])
+    setName('')
+    setError('')
+  }
+
+  function loadExample() {
+    setTeamCount(4)
+    setTeamSize(4)
+    setPlayers(demoNames.map((playerName, index) => ({
+      key: nextKey.current++, name: playerName, rank: ranks[index % ranks.length],
+    })))
+    setError('')
+  }
+
+  async function drawTeams() {
+    if (!ready || pending || loading) return
+    setPending(true)
+    setError('')
+    setShareMessage('')
+    setTurn((value) => value + 1)
+    try {
+      const draw = await createDraw({
+        teamCount, teamSize, players: players.map(({ name: playerName, rank: playerRank }) => ({
+          name: playerName, rank: playerRank,
+        })),
+      })
+      setResult(draw)
+      window.history.replaceState(null, '', resultUrl(draw.id))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không thể chia đội.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function shareResult() {
+    if (!result) return
+    try {
+      await navigator.clipboard.writeText(resultUrl(result.id))
+      setShareMessage('Đã sao chép liên kết.')
+    } catch {
+      setShareMessage('Bạn có thể sao chép liên kết trên thanh địa chỉ.')
+    }
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="shell header-content">
+          <a className="brand" href="/" aria-label="RandomPickerWheel, trang chủ">
+            <span className="brand-mark" aria-hidden="true" /> RandomPickerWheel
+          </a>
+          <span className="header-label">Chia đội thể thao</span>
+        </div>
+      </header>
+      <main className="shell main">
+        <div className="intro">
+          <h1>Vòng quay chia đội</h1>
+          <p>Xếp người chơi vào các đội đủ quân số và cân bằng thực lực theo hạng.</p>
+        </div>
+        <div className="workspace">
+          <section className="panel roster" aria-labelledby="roster-heading">
+            <div className="section-top">
+              <h2 id="roster-heading">Danh sách người chơi</h2>
+              <button className="text-button" type="button" onClick={loadExample}>
+                {players.length ? 'Thay bằng danh sách mẫu' : 'Dùng danh sách mẫu'}
+              </button>
+            </div>
+            <form className="player-form" onSubmit={addPlayer}>
+              <label>Tên người chơi
+                <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required placeholder="Nhập tên" />
+              </label>
+              <label>Hạng
+                <select value={rank} onChange={(event) => setRank(event.target.value as Rank)}>
+                  {ranks.map((option) => <option key={option}>{option}</option>)}
+                </select>
+              </label>
+              <button className="button secondary" disabled={players.length >= 32 || !name.trim()}>Thêm</button>
+            </form>
+            {players.length ? (
+              <ul className="player-list">
+                {players.map((player) => (
+                  <li key={player.key}>
+                    <span className={'rank rank-' + player.rank}>{player.rank}</span>
+                    <span className="player-name">{player.name}</span>
+                    <select aria-label={'Hạng của ' + player.name} value={player.rank} onChange={(event) => {
+                      const nextRank = event.target.value as Rank
+                      setPlayers((current) => current.map((entry) => entry.key === player.key ? { ...entry, rank: nextRank } : entry))
+                    }}>
+                      {ranks.map((option) => <option key={option}>{option}</option>)}
+                    </select>
+                    <button type="button" className="remove" aria-label={'Xóa ' + player.name}
+                      onClick={() => setPlayers(players.filter((entry) => entry.key !== player.key))}>×</button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="empty">Thêm người chơi hoặc thử với danh sách mẫu.</p>}
+            <p className="count">{players.length} người đăng ký</p>
+          </section>
+          <section className="panel wheel-panel" aria-labelledby="wheel-heading">
+            <h2 id="wheel-heading">Cấu hình chia đội</h2>
+            <div className="settings">
+              <label>Số đội
+                <input type="number" min="2" max="16" value={teamCount || ''} onChange={(event) => setTeamCount(Number(event.target.value))} />
+              </label>
+              <label>Người mỗi đội
+                <input type="number" min="1" max="16" value={teamSize || ''} onChange={(event) => setTeamSize(Number(event.target.value))} />
+              </label>
+            </div>
+            <div className="wheel-frame" aria-hidden="true">
+              <div className="pointer" />
+              <div className="wheel" style={{ '--slices': gradient, '--angle': (turn * 1095) + 'deg' } as CSSProperties}>
+                {Array.from({ length: slices }, (_, index) => (
+                  <span key={index} className="slice-number"
+                    style={{ '--position': ((index + 0.5) * 360 / slices) + 'deg' } as CSSProperties}>
+                    {index + 1}
+                  </span>
+                ))}
+                <span className="wheel-hub" />
+              </div>
+            </div>
+            <p className="capacity" aria-live="polite">
+              {validCapacity
+                ? `Có ${players.length} người đăng ký, cần ${capacity} người theo cấu hình hiện tại.`
+                : 'Chọn từ 2 đến 16 đội và tối đa 32 người cho mỗi lượt quay.'}
+            </p>
+            <button className="button primary" type="button" disabled={!ready || pending || loading} onClick={drawTeams}>
+              {pending ? 'Đang chia đội…' : 'Quay chia đội'}
+            </button>
+            <p className="rank-key">{ranks.map((item) => item + ' = ' + rankPoints[item]).join(' · ')}</p>
+          </section>
+        </div>
+        {loading && <p role="status">Đang mở kết quả đã lưu…</p>}
+        {error && <p className="notice" role="alert">{error}</p>}
+        {result && (
+          <section className="results" aria-labelledby="results-heading">
+            <div className="section-top">
+              <div>
+                <h2 id="results-heading">Kết quả đã lưu</h2>
+                <p>Đội cao nhất và thấp nhất chênh nhau {result.scoreGap} điểm.</p>
+              </div>
+              <button type="button" className="button secondary" onClick={shareResult}>Sao chép liên kết</button>
+            </div>
+            <p className="share-status" role="status">{shareMessage}</p>
+            <div className="team-grid">
+              {result.teams.map((team) => (
+                <article className="panel team" key={team.number}>
+                  <div className="section-top">
+                    <h3>Đội {team.number}</h3><strong>{team.score} điểm</strong>
+                  </div>
+                  <ul>
+                    {team.players.map((player, index) =>
+                      <li key={index}><span className={'rank rank-' + player.rank}>{player.rank}</span>{player.name}</li>,
+                    )}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+    </>
+  )
+}

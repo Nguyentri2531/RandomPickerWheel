@@ -1,0 +1,15 @@
+node_modules/
+dist/
+target/
+coverage/
+*.log
+*.pem
+*.key
+.env
+.env.*
+.vercel/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
+CLAUDE.local.md

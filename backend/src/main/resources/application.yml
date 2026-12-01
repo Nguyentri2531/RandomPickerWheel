@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5437/random_picker_wheel}
+    username: ${DATABASE_USER:wheel}
+    password: ${DATABASE_PASSWORD:wheel}
+    hikari:
+      maximum-pool-size: 5
+server:
+  port: ${PORT:8080}
+app:
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
