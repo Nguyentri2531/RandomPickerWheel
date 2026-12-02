@@ -1,8 +1,11 @@
 # RandomPickerWheel
 
-Vòng quay chia người đăng ký giải thể thao thành các đội bằng quân số và cân bằng thực lực. Ban tổ chức nhập tên, gán hạng và chọn số đội cùng số người mỗi đội. Sau khi quay có thể gửi liên kết để mở lại kết quả.
-
-Ví dụ, 16 người có thể chia thành 4 đội, mỗi đội 4 người. Điểm thực lực theo hạng là S = 5, A = 4, B = 3, C = 2 và D = 1. Hai cặp S + C và A + B đều có 7 điểm.
+Vòng quay chia người đăng ký giải thể thao thành các đội bằng quân số và cân bằng thực lực. Ban tổ chức nhập tên, gán rank và chọn số đội cùng số người mỗi đội. Sau khi quay có thể gửi liên kết để mở lại kết quả.
+## Luật xếp đội
+- Tổng chiến lực của một đội không vượt quá 14 điểm và đội không được thiếu cầu thủ rank A trở lên(VD: B-B-B-B)
+- Quy đổi rank -> chiến lực: S=5, A=4, B=3, C=2.
+- Cầu thủ ở vị trí chuyền hai có rank vĩnh viễn là B.  
+*Lưu ý: tỉ lệ về số lượng người chơi thuộc các hạng không bằng nhau.
 
 ## Chạy ở máy
 
