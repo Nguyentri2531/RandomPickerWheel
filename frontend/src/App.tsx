@@ -3,7 +3,7 @@ import type { CSSProperties, FormEvent } from 'react'
 import { createDraw, rankPoints, readDraw } from './api'
 import type { DrawResult, Player, Rank } from './api'
 
-const colors = ['#e4f09a', '#b0d8ca', '#f6d38f', '#d4c9ee']
+const colors = ['#e3f386', '#9cd9cb', '#f7ce8d', '#cec3f0']
 const demoNames = [
   'An', 'Bảo', 'Chi', 'Dũng', 'Giang', 'Hà', 'Hiếu', 'Khánh',
   'Lan', 'Linh', 'Minh', 'Nam', 'Phúc', 'Quân', 'Thảo', 'Vy',
@@ -55,6 +55,7 @@ export default function App() {
   const validCapacity = Number.isInteger(teamCount) && Number.isInteger(teamSize)
     && teamCount >= 2 && teamCount <= 16 && teamSize >= 1 && teamSize <= 16 && capacity <= 32
   const ready = validCapacity && players.length === capacity
+  const remaining = capacity - players.length
   const slices = Number.isInteger(teamCount) && teamCount >= 2 && teamCount <= 16 ? teamCount : 4
   const gradient = Array.from({ length: slices }, (_, index) =>
     colors[index % colors.length] + ' ' + (index * 360 / slices) + 'deg ' + ((index + 1) * 360 / slices) + 'deg',
@@ -128,7 +129,7 @@ export default function App() {
             <div className="section-top">
               <h2 id="roster-heading">Danh sách người chơi</h2>
               <button className="text-button" type="button" onClick={loadExample}>
-                {players.length ? 'Thay bằng danh sách mẫu' : 'Dùng danh sách mẫu'}
+                {players.length ? 'Thay bằng mẫu' : 'Dùng danh sách mẫu'}
               </button>
             </div>
             <form className="player-form" onSubmit={addPlayer}>
@@ -159,8 +160,20 @@ export default function App() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="empty">Thêm người chơi hoặc thử với danh sách mẫu.</p>}
-            <p className="count">{players.length} người đăng ký</p>
+            ) : (
+              <div className="empty">
+                <span className="empty-mark" aria-hidden="true">+</span>
+                <strong>Chưa có người chơi</strong>
+                <p>Nhập tên và hạng hoặc dùng danh sách mẫu để thử.</p>
+              </div>
+            )}
+            <div className="roster-footer">
+              <p className="count"><strong>{players.length}</strong> người đăng ký</p>
+              {validCapacity && (
+                <progress value={Math.min(players.length, capacity)} max={capacity}
+                  aria-label="Số người đã đăng ký" />
+              )}
+            </div>
           </section>
           <section className="panel wheel-panel" aria-labelledby="wheel-heading">
             <h2 id="wheel-heading">Cấu hình chia đội</h2>
@@ -172,30 +185,38 @@ export default function App() {
                 <input type="number" min="1" max="16" value={teamSize || ''} onChange={(event) => setTeamSize(Number(event.target.value))} />
               </label>
             </div>
-            <div className="wheel-frame" aria-hidden="true">
-              <div className="pointer" />
-              <div className="wheel" style={{ '--slices': gradient, '--angle': (turn * 1095) + 'deg' } as CSSProperties}>
-                {Array.from({ length: slices }, (_, index) => (
-                  <span key={index} className="slice-number"
-                    style={{ '--position': ((index + 0.5) * 360 / slices) + 'deg' } as CSSProperties}>
-                    {index + 1}
-                  </span>
-                ))}
-                <span className="wheel-hub" />
+            <div className="wheel-stage" aria-hidden="true">
+              <div className="wheel-frame">
+                <div className="pointer" />
+                <div className="wheel" style={{ '--slices': gradient, '--angle': (turn * 1095) + 'deg' } as CSSProperties}>
+                  {Array.from({ length: slices }, (_, index) => (
+                    <span key={index} className="slice-number"
+                      style={{ '--position': ((index + 0.5) * 360 / slices) + 'deg' } as CSSProperties}>
+                      {index + 1}
+                    </span>
+                  ))}
+                  <span className="wheel-hub" />
+                </div>
               </div>
             </div>
-            <p className="capacity" aria-live="polite">
-              {validCapacity
-                ? `Có ${players.length} người đăng ký, cần ${capacity} người theo cấu hình hiện tại.`
-                : 'Chọn từ 2 đến 16 đội và tối đa 32 người cho mỗi lượt quay.'}
+            <p className={ready ? 'capacity capacity-ready' : 'capacity'} aria-live="polite">
+              {!validCapacity ? 'Cần 2–16 đội, 1–16 người mỗi đội và tối đa 32 người.'
+                : ready ? `Đủ ${capacity} người để chia đội.`
+                : remaining > 0 ? `Cần thêm ${remaining} người để đủ ${capacity}.`
+                : `Bỏ bớt ${-remaining} người để còn ${capacity}.`}
             </p>
             <button className="button primary" type="button" disabled={!ready || pending || loading} onClick={drawTeams}>
               {pending ? 'Đang chia đội…' : 'Quay chia đội'}
             </button>
-            <p className="rank-key">{ranks.map((item) => item + ' = ' + rankPoints[item]).join(' · ')}</p>
+            <div className="rank-key">
+              <span>Điểm theo hạng</span>
+              {ranks.map((item) => (
+                <span className={'rank rank-' + item} key={item}>{item} · {rankPoints[item]}</span>
+              ))}
+            </div>
           </section>
         </div>
-        {loading && <p role="status">Đang mở kết quả đã lưu…</p>}
+        {loading && <p className="notice loading" role="status">Đang mở kết quả đã lưu…</p>}
         {error && <p className="notice" role="alert">{error}</p>}
         {result && (
           <section className="results" aria-labelledby="results-heading">
@@ -211,7 +232,7 @@ export default function App() {
               {result.teams.map((team) => (
                 <article className="panel team" key={team.number}>
                   <div className="section-top">
-                    <h3>Đội {team.number}</h3><strong>{team.score} điểm</strong>
+                    <h3>Đội {team.number}</h3><strong className="team-score">{team.score} điểm</strong>
                   </div>
                   <ul>
                     {team.players.map((player, index) =>

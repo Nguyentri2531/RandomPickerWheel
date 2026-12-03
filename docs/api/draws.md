@@ -1,5 +1,7 @@
 # API chia đội
 
+Trang này mô tả hợp đồng API đang chạy. Các luật xếp đội bổ sung trong README được ghi tại [yêu cầu chia đội](../srs/team-draw.md#luật-xếp-đội-trong-readme). API hiện vẫn nhận hạng D và chưa có trường vị trí người chơi hoặc kiểm tra các ràng buộc mới.
+
 ## Tạo kết quả
 
 `POST /api/draws` nhận JSON gồm `teamCount`, `teamSize` và `players`. Một phần tử `players` có `name` (tối đa 80 ký tự) và `rank` (S, A, B, C hoặc D).
