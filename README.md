@@ -1,8 +1,9 @@
 # RandomPickerWheel
 
-Vòng quay chia người đăng ký giải thể thao thành các đội bằng quân số và cân bằng thực lực. Ban tổ chức nhập tên, gán rank và chọn số đội cùng số người mỗi đội. Sau khi quay có thể gửi liên kết để mở lại kết quả.
+Vòng quay chia người đăng ký giải thể thao thành các đội bằng quân số và cân bằng thực lực. Ban tổ chức nhập danh sách riêng hoặc dùng danh sách người đang tham gia đã lưu, rồi chọn số đội và số người mỗi đội. Sau khi quay có thể gửi liên kết để mở lại kết quả.
+
 ## Luật xếp đội
-- Tổng chiến lực của một đội không vượt quá 12 điểm và đội không được thiếu cầu thủ rank A trở lên(VD: B-B-B-B là không hợp lệ)
+- Mỗi đội có tối đa 12 điểm chiến lực và ít nhất một người hạng A. Đội B–B–B–B không hợp lệ.
 - Quy đổi rank -> chiến lực: A=4, B=3, C2=3, C=2.
 - Cầu thủ ở vị trí chuyền hai có rank là C2.  
 *Lưu ý: tỉ lệ về số lượng người chơi thuộc các hạng không bằng nhau.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDraw, readDraw } from './api'
+import { createDraw, readActivePlayers, readDraw } from './api'
 
 const draw = {
   id: '68abf7e2-b987-474d-af1b-885bf55c3975',
@@ -16,7 +16,7 @@ describe('draw API', () => {
     vi.stubGlobal('fetch', fetch)
     const input = {
       teamCount: 2, teamSize: 1, players: [
-        { name: 'An', rank: 'B' }, { name: 'Chi', rank: 'B' },
+        { name: 'An', rank: 'A' }, { name: 'Chi', rank: 'A' },
       ],
     } as const
     const request = { ...input, players: [...input.players] }
@@ -24,6 +24,23 @@ describe('draw API', () => {
     await expect(createDraw(request)).resolves.toEqual(draw)
     expect(fetch).toHaveBeenCalledWith('/api/draws', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request),
+    })
+  })
+
+  it('loads the active roster and asks the server to use it for a draw', async () => {
+    const roster = [{ name: 'An', rank: 'A', fixedTeamNumber: 2 }]
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json(roster))
+      .mockResolvedValueOnce(Response.json(draw, { status: 201 }))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(readActivePlayers()).resolves.toEqual(roster)
+    expect(fetch).toHaveBeenNthCalledWith(1, '/api/draws/active-players', undefined)
+
+    const settings = { teamCount: 6, teamSize: 4, useActivePlayers: true } as const
+    await expect(createDraw(settings)).resolves.toEqual(draw)
+    expect(fetch).toHaveBeenNthCalledWith(2, '/api/draws', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings),
     })
   })
 

@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
-import { createDraw, rankPoints, readDraw } from './api'
+import { createDraw, rankPoints, readActivePlayers, readDraw } from './api'
 import type { DrawResult, Player, Rank } from './api'
 
 const colors = ['#e3f386', '#9cd9cb', '#f7ce8d', '#cec3f0']
-const demoNames = [
-  'An', 'Bảo', 'Chi', 'Dũng', 'Giang', 'Hà', 'Hiếu', 'Khánh',
-  'Lan', 'Linh', 'Minh', 'Nam', 'Phúc', 'Quân', 'Thảo', 'Vy',
-]
 const ranks = Object.keys(rankPoints) as Rank[]
 
 function savedId() {
@@ -24,6 +20,8 @@ export default function App() {
   const [teamCount, setTeamCount] = useState(4)
   const [teamSize, setTeamSize] = useState(4)
   const [players, setPlayers] = useState<(Player & { key: number })[]>([])
+  const [activePlayers, setActivePlayers] = useState<Player[] | null>(null)
+  const [rosterLoading, setRosterLoading] = useState(false)
   const [name, setName] = useState('')
   const [rank, setRank] = useState<Rank>('B')
   const [result, setResult] = useState<DrawResult | null>(null)
@@ -52,10 +50,11 @@ export default function App() {
   }, [])
 
   const capacity = teamCount * teamSize
+  const playerCount = activePlayers?.length ?? players.length
   const validCapacity = Number.isInteger(teamCount) && Number.isInteger(teamSize)
     && teamCount >= 2 && teamCount <= 16 && teamSize >= 1 && teamSize <= 16 && capacity <= 32
-  const ready = validCapacity && players.length === capacity
-  const remaining = capacity - players.length
+  const ready = validCapacity && playerCount === capacity
+  const remaining = capacity - playerCount
   const slices = Number.isInteger(teamCount) && teamCount >= 2 && teamCount <= 16 ? teamCount : 4
   const gradient = Array.from({ length: slices }, (_, index) =>
     colors[index % colors.length] + ' ' + (index * 360 / slices) + 'deg ' + ((index + 1) * 360 / slices) + 'deg',
@@ -64,32 +63,48 @@ export default function App() {
   function addPlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!name.trim() || players.length >= 32) return
-    setPlayers([...players, { key: nextKey.current++, name: name.trim(), rank }])
+    const playerName = name.trim()
+    if (players.some((player) => player.name.toLowerCase() === playerName.toLowerCase())) {
+      setError('Tên người chơi bị trùng: ' + playerName)
+      return
+    }
+    setPlayers([...players, { key: nextKey.current++, name: playerName, rank }])
     setName('')
     setError('')
   }
 
-  function loadExample() {
-    setTeamCount(4)
-    setTeamSize(4)
-    setPlayers(demoNames.map((playerName, index) => ({
-      key: nextKey.current++, name: playerName, rank: ranks[index % ranks.length],
-    })))
+  async function changeRoster() {
     setError('')
+    if (activePlayers) {
+      setActivePlayers(null)
+      return
+    }
+    setRosterLoading(true)
+    try {
+      const roster = await readActivePlayers()
+      setActivePlayers(roster)
+      if (roster.length >= 8 && roster.length <= 32 && roster.length % 4 === 0) {
+        setTeamCount(roster.length / 4)
+        setTeamSize(4)
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không thể tải danh sách người chơi.')
+    } finally {
+      setRosterLoading(false)
+    }
   }
 
   async function drawTeams() {
-    if (!ready || pending || loading) return
+    if (!ready || pending || loading || rosterLoading) return
     setPending(true)
     setError('')
     setShareMessage('')
     setTurn((value) => value + 1)
     try {
-      const draw = await createDraw({
-        teamCount, teamSize, players: players.map(({ name: playerName, rank: playerRank }) => ({
-          name: playerName, rank: playerRank,
-        })),
-      })
+      const settings = { teamCount, teamSize }
+      const draw = await createDraw(activePlayers
+        ? { ...settings, useActivePlayers: true }
+        : { ...settings, players: players.map(({ name, rank }) => ({ name, rank })) })
       setResult(draw)
       window.history.replaceState(null, '', resultUrl(draw.id))
     } catch (reason) {
@@ -128,22 +143,34 @@ export default function App() {
           <section className="panel roster" aria-labelledby="roster-heading">
             <div className="section-top">
               <h2 id="roster-heading">Danh sách người chơi</h2>
-              <button className="text-button" type="button" onClick={loadExample}>
-                {players.length ? 'Thay bằng mẫu' : 'Dùng danh sách mẫu'}
+              <button className="text-button" type="button" disabled={pending || rosterLoading} onClick={changeRoster}>
+                {rosterLoading ? 'Đang tải danh sách…' : activePlayers ? 'Nhập danh sách riêng' : 'Dùng danh sách đã lưu'}
               </button>
             </div>
-            <form className="player-form" onSubmit={addPlayer}>
+            {!activePlayers && <form className="player-form" onSubmit={addPlayer}>
               <label>Tên người chơi
                 <input value={name} onChange={(event) => setName(event.target.value)} maxLength={80} required placeholder="Nhập tên" />
               </label>
               <label>Hạng
                 <select value={rank} onChange={(event) => setRank(event.target.value as Rank)}>
-                  {ranks.map((option) => <option key={option}>{option}</option>)}
+                  {ranks.map((option) =>
+                    <option key={option} value={option}>{option === 'C2' ? 'C2 · Chuyền hai' : option}</option>,
+                  )}
                 </select>
               </label>
               <button className="button secondary" disabled={players.length >= 32 || !name.trim()}>Thêm</button>
-            </form>
-            {players.length ? (
+            </form>}
+            {activePlayers?.length ? (
+              <ul className="player-list">
+                {activePlayers.map((player, index) => (
+                  <li key={index}>
+                    <span className={'rank rank-' + player.rank}>{player.rank}</span>
+                    <span className="player-name">{player.name}</span>
+                    {player.fixedTeamNumber != null && <span>Đội {player.fixedTeamNumber}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : !activePlayers && players.length ? (
               <ul className="player-list">
                 {players.map((player) => (
                   <li key={player.key}>
@@ -164,13 +191,13 @@ export default function App() {
               <div className="empty">
                 <span className="empty-mark" aria-hidden="true">+</span>
                 <strong>Chưa có người chơi</strong>
-                <p>Nhập tên và hạng hoặc dùng danh sách mẫu để thử.</p>
+                <p>{activePlayers ? 'Danh sách đã lưu chưa có người tham gia.' : 'Nhập tên và hạng hoặc dùng danh sách đã lưu.'}</p>
               </div>
             )}
             <div className="roster-footer">
-              <p className="count"><strong>{players.length}</strong> người đăng ký</p>
+              <p className="count"><strong>{playerCount}</strong> người đăng ký</p>
               {validCapacity && (
-                <progress value={Math.min(players.length, capacity)} max={capacity}
+                <progress value={Math.min(playerCount, capacity)} max={capacity}
                   aria-label="Số người đã đăng ký" />
               )}
             </div>
@@ -202,10 +229,11 @@ export default function App() {
             <p className={ready ? 'capacity capacity-ready' : 'capacity'} aria-live="polite">
               {!validCapacity ? 'Cần 2–16 đội, 1–16 người mỗi đội và tối đa 32 người.'
                 : ready ? `Đủ ${capacity} người để chia đội.`
+                : activePlayers ? `Chọn cấu hình có tổng cộng ${playerCount} người.`
                 : remaining > 0 ? `Cần thêm ${remaining} người để đủ ${capacity}.`
                 : `Bỏ bớt ${-remaining} người để còn ${capacity}.`}
             </p>
-            <button className="button primary" type="button" disabled={!ready || pending || loading} onClick={drawTeams}>
+            <button className="button primary" type="button" disabled={!ready || pending || loading || rosterLoading} onClick={drawTeams}>
               {pending ? 'Đang chia đội…' : 'Quay chia đội'}
             </button>
             <div className="rank-key">
@@ -214,6 +242,7 @@ export default function App() {
                 <span className={'rank rank-' + item} key={item}>{item} · {rankPoints[item]}</span>
               ))}
             </div>
+            <p className="capacity">Mỗi đội cần ít nhất một người hạng A và tối đa 12 điểm. C2 là hạng chuyền hai.</p>
           </section>
         </div>
         {loading && <p className="notice loading" role="status">Đang mở kết quả đã lưu…</p>}

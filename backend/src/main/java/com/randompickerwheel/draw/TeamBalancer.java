@@ -12,112 +12,128 @@ import org.springframework.stereotype.Component;
 
 @Component
 class TeamBalancer {
-    List<Team> balance(DrawRequest request) {
-        List<List<Player>> byRank = new ArrayList<>();
-        int[] counts = new int[Rank.values().length];
-        for (Rank rank : Rank.values()) {
-            List<Player> players = new ArrayList<>(request.players().stream()
-                    .filter(player -> player.rank() == rank)
-                    .map(player -> new Player(player.name().strip(), rank))
-                    .toList());
-            Collections.shuffle(players);
-            counts[rank.ordinal()] = players.size();
-            byRank.add(players);
+    private static final int MAX_TEAM_SCORE = 12;
+    private static final Rank[] RANKS = Rank.values();
+
+    List<Team> balance(List<Player> players, int teamCount, int teamSize) {
+        List<List<Player>> fixedTeams = new ArrayList<>();
+        for (int team = 0; team < teamCount; team++) {
+            fixedTeams.add(new ArrayList<>());
         }
 
-        List<Composition> candidates = new ArrayList<>();
-        generate(counts, new int[counts.length], 0, request.teamSize(), 0, candidates);
-        Collections.shuffle(candidates);
-        int total = request.players().stream()
-                .mapToInt(player -> player.rank().points())
-                .sum();
-        List<Composition> selected = optimal(candidates, counts, total, request.teamCount(), request.teamSize());
-        Collections.shuffle(selected);
+        List<List<Player>> pools = new ArrayList<>();
+        for (Rank rank : RANKS) {
+            pools.add(new ArrayList<>());
+        }
+        int[] available = new int[RANKS.length];
+        int total = 0;
+        int rankACount = 0;
+        for (Player player : players) {
+            total += player.rank().points();
+            if (player.rank() == Rank.A) {
+                rankACount++;
+            }
+            if (player.fixedTeamNumber() == null) {
+                int rank = player.rank().ordinal();
+                pools.get(rank).add(player);
+                available[rank]++;
+            } else {
+                fixedTeams.get(player.fixedTeamNumber() - 1).add(player);
+            }
+        }
+        if (rankACount < teamCount || total > teamCount * MAX_TEAM_SCORE) {
+            throw noValidDraw();
+        }
+
+        List<List<Composition>> options = new ArrayList<>();
+        for (List<Player> fixed : fixedTeams) {
+            int fixedScore =
+                    fixed.stream().mapToInt(player -> player.rank().points()).sum();
+            boolean hasRankA = fixed.stream().anyMatch(player -> player.rank() == Rank.A);
+            List<Composition> candidates = new ArrayList<>();
+            generate(available, new int[RANKS.length], 0, teamSize - fixed.size(), fixedScore, hasRankA, candidates);
+            if (candidates.isEmpty()) {
+                throw noValidDraw();
+            }
+            Collections.shuffle(candidates);
+            options.add(candidates);
+        }
+
+        List<Composition> selected = optimal(options, available, total);
+        pools.forEach(Collections::shuffle);
         List<Team> teams = new ArrayList<>();
-        for (Composition composition : selected) {
-            List<Player> players = new ArrayList<>();
-            for (int rank = 0; rank < counts.length; rank++) {
-                List<Player> pool = byRank.get(rank);
+        for (int team = 0; team < teamCount; team++) {
+            Composition composition = selected.get(team);
+            List<Player> members = fixedTeams.get(team);
+            for (int rank = 0; rank < RANKS.length; rank++) {
                 for (int i = 0; i < composition.counts()[rank]; i++) {
-                    players.add(pool.removeLast());
+                    members.add(pools.get(rank).removeLast());
                 }
             }
-            Collections.shuffle(players);
-            teams.add(new Team(teams.size() + 1, composition.score(), List.copyOf(players)));
+            Collections.shuffle(members);
+            teams.add(new Team(team + 1, composition.score(), List.copyOf(members)));
         }
         return List.copyOf(teams);
     }
 
-    private List<Composition> optimal(
-            List<Composition> candidates, int[] available, int total, int teamCount, int teamSize) {
-        int minimum = teamSize;
-        int maximum = teamSize * Rank.S.points();
+    private List<Composition> optimal(List<List<Composition>> options, int[] available, int total) {
+        int teamCount = options.size();
         int floorAverage = total / teamCount;
         int ceilingAverage = (total + teamCount - 1) / teamCount;
-        // Try narrower score bands first. Every valid partition fits some band.
-        for (int gap = ceilingAverage - floorAverage; gap <= maximum - minimum; gap++) {
+        // The first feasible interval gives the smallest possible score gap.
+        for (int gap = ceilingAverage - floorAverage; gap <= MAX_TEAM_SCORE; gap++) {
             List<Integer> lowerBounds = new ArrayList<>();
-            for (int lower = Math.max(minimum, ceilingAverage - gap);
-                    lower <= Math.min(floorAverage, maximum - gap);
+            for (int lower = Math.max(0, ceilingAverage - gap);
+                    lower <= Math.min(floorAverage, MAX_TEAM_SCORE - gap);
                     lower++) {
                 lowerBounds.add(lower);
             }
             Collections.shuffle(lowerBounds);
             for (int lower : lowerBounds) {
-                int upper = lower + gap;
-                List<Composition> eligible = candidates.stream()
-                        .filter(option -> option.score() >= lower && option.score() <= upper)
-                        .toList();
                 List<Composition> selected = new ArrayList<>();
-                if (search(eligible, available.clone(), total, teamCount, lower, upper, new HashSet<>(), selected)) {
+                if (search(options, available.clone(), 0, lower, lower + gap, new HashSet<>(), selected)) {
                     return selected;
                 }
             }
         }
-        throw new IllegalStateException("Không tìm được cách chia đội.");
+        throw noValidDraw();
     }
 
     private boolean search(
-            List<Composition> eligible,
+            List<List<Composition>> options,
             int[] remaining,
-            int score,
-            int teams,
+            int team,
             int lower,
             int upper,
             Set<Long> visited,
             List<Composition> selected) {
-        if (teams == 0) {
+        if (team == options.size()) {
             return true;
         }
-        if (score < teams * lower || score > teams * upper || !visited.add(stateKey(remaining))) {
+        if (!visited.add(stateKey(team, remaining))) {
             return false;
         }
-        int anchor = remaining.length - 1;
-        while (remaining[anchor] == 0) {
-            anchor--;
-        }
-        // Only try a team containing the highest remaining rank. Team order does not affect feasibility.
-        for (Composition option : eligible) {
-            if (option.counts()[anchor] == 0 || !fits(option.counts(), remaining)) {
+        for (Composition option : options.get(team)) {
+            if (option.score() < lower || option.score() > upper || !fits(option.counts(), remaining)) {
                 continue;
             }
-            for (int rank = 0; rank < remaining.length; rank++) {
+            for (int rank = 0; rank < RANKS.length; rank++) {
                 remaining[rank] -= option.counts()[rank];
             }
             selected.add(option);
-            if (search(eligible, remaining, score - option.score(), teams - 1, lower, upper, visited, selected)) {
+            if (search(options, remaining, team + 1, lower, upper, visited, selected)) {
                 return true;
             }
             selected.removeLast();
-            for (int rank = 0; rank < remaining.length; rank++) {
+            for (int rank = 0; rank < RANKS.length; rank++) {
                 remaining[rank] += option.counts()[rank];
             }
         }
         return false;
     }
 
-    private long stateKey(int[] counts) {
-        long key = 0;
+    private long stateKey(int team, int[] counts) {
+        long key = team;
         for (int count : counts) {
             key = (key << 6) | count;
         }
@@ -125,7 +141,7 @@ class TeamBalancer {
     }
 
     private boolean fits(int[] needed, int[] remaining) {
-        for (int rank = 0; rank < needed.length; rank++) {
+        for (int rank = 0; rank < RANKS.length; rank++) {
             if (needed[rank] > remaining[rank]) {
                 return false;
             }
@@ -133,17 +149,41 @@ class TeamBalancer {
         return true;
     }
 
-    private void generate(int[] available, int[] counts, int rank, int slots, int score, List<Composition> candidates) {
-        if (rank == counts.length) {
-            if (slots == 0) {
+    private void generate(
+            int[] available,
+            int[] counts,
+            int rank,
+            int slots,
+            int score,
+            boolean hasRankA,
+            List<Composition> candidates) {
+        if (slots < 0 || score + 2 * slots > MAX_TEAM_SCORE) {
+            return;
+        }
+        if (rank == RANKS.length) {
+            if (slots == 0 && hasRankA) {
                 candidates.add(new Composition(counts.clone(), score));
             }
             return;
         }
+        Rank current = RANKS[rank];
         for (int count = 0; count <= Math.min(slots, available[rank]); count++) {
             counts[rank] = count;
-            generate(available, counts, rank + 1, slots - count, score + count * (rank + 1), candidates);
+            generate(
+                    available,
+                    counts,
+                    rank + 1,
+                    slots - count,
+                    score + count * current.points(),
+                    hasRankA || current == Rank.A && count > 0,
+                    candidates);
         }
+    }
+
+    private DrawProblem noValidDraw() {
+        return new DrawProblem(
+                DrawProblem.Code.INVALID_INPUT,
+                "Không có cách chia đủ quân số để mỗi đội có ít nhất một người hạng A và tối đa 12 điểm.");
     }
 
     private record Composition(int[] counts, int score) {}

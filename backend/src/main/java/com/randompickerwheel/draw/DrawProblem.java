@@ -2,7 +2,7 @@ package com.randompickerwheel.draw;
 
 class DrawProblem extends RuntimeException {
     enum Code {
-        INVALID_CAPACITY,
+        INVALID_INPUT,
         NOT_FOUND
     }
 

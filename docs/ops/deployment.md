@@ -24,7 +24,7 @@
 
 ## Nghiệm thu
 
-Dùng danh sách mẫu 16 người, chia 4 đội và kiểm tra từng đội có 4 người. Đối chiếu điểm, mở liên kết kết quả ở cửa sổ mới và xác nhận dữ liệu giống bản đã lưu. Thử trên cả Preview và production.
+Chọn “Dùng danh sách đã lưu” trên môi trường có dữ liệu khởi tạo và chia 24 người thành 6 đội, mỗi đội 4 người. Xác nhận mỗi đội có một người hạng A trở lên, đúng 12 điểm và những người đã được chỉ định vẫn ở đội 2 hoặc đội 5 tương ứng. Mở liên kết kết quả ở cửa sổ mới và đối chiếu với kết quả ban đầu. Thử trên cả Preview và production.
 
 Kiểm tra trực tiếp API bằng Node.js 24 từ thư mục gốc:
 
@@ -32,4 +32,4 @@ Kiểm tra trực tiếp API bằng Node.js 24 từ thư mục gốc:
 node scripts/smoke-deployment.mjs https://<api-host>
 ```
 
-Script dùng tên mẫu và lưu một lượt quay trên môi trường được chọn.
+Script dùng 16 người mẫu với đủ bốn hạng và lưu một lượt quay trên môi trường được chọn.

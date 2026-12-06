@@ -1,6 +1,8 @@
 package com.randompickerwheel.draw;
 
+import com.randompickerwheel.draw.DrawRequest.Player;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -28,6 +30,11 @@ class DrawController {
         return service.create(request);
     }
 
+    @GetMapping("/active-players")
+    List<Player> activePlayers() {
+        return service.activePlayers();
+    }
+
     @GetMapping("/{id}")
     DrawResult find(@PathVariable UUID id) {
         return service.find(id);
@@ -37,7 +44,7 @@ class DrawController {
     ProblemDetail handle(DrawProblem error) {
         HttpStatus status =
                 switch (error.code()) {
-                    case INVALID_CAPACITY -> HttpStatus.BAD_REQUEST;
+                    case INVALID_INPUT -> HttpStatus.BAD_REQUEST;
                     case NOT_FOUND -> HttpStatus.NOT_FOUND;
                 };
         return ProblemDetail.forStatusAndDetail(status, error.getMessage());

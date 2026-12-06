@@ -8,7 +8,8 @@ const health = await fetch(endpoint('/actuator/health'), { signal: AbortSignal.t
 assert(health.ok, `Kiểm tra tình trạng không đạt: ${health.status}`)
 assert.equal((await health.json()).status, 'UP')
 
-const ranks = ['D', 'C', 'B', 'A', 'S']
+const rankPoints = { A: 4, B: 3, C2: 3, C: 2 }
+const ranks = Object.keys(rankPoints)
 const players = Array.from({ length: 16 }, (_, index) => ({
   name: `Người thử ${index + 1}`,
   rank: ranks[index % ranks.length],
@@ -23,11 +24,13 @@ const result = await created.json()
 assert.equal(result.teams.length, 4)
 for (const team of result.teams) {
   assert.equal(team.players.length, 4)
-  assert.equal(team.score, team.players.reduce((score, player) => score + ranks.indexOf(player.rank) + 1, 0))
+  assert.ok(team.players.some((player) => player.rank === 'A'))
+  assert.equal(team.score, 12)
+  assert.equal(team.score, team.players.reduce((score, player) => score + rankPoints[player.rank], 0))
 }
 assert.deepEqual(result.teams.flatMap((team) => team.players.map((player) => player.name)).sort(),
   players.map((player) => player.name).sort())
-assert.equal(result.scoreGap, 1)
+assert.equal(result.scoreGap, 0)
 const reopened = await fetch(endpoint(`/api/draws/${result.id}`))
 assert.equal(reopened.status, 200)
 assert.deepEqual(await reopened.json(), result)

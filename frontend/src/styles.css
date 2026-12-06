@@ -99,11 +99,10 @@ input::placeholder { color: #666f6f; }
 .player-list select { width: 54px; min-height: 34px; padding: 4px 6px; }
 .player-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rank { display: inline-grid; flex: 0 0 auto; place-items: center; min-width: 28px; min-height: 27px; padding-inline: 5px; border-radius: 7px; background: #ebede8; font-weight: 750; }
-.rank-S { background: #e8f1a8; }
 .rank-A { background: #d1e8c3; }
 .rank-B { background: #cfe9e3; }
+.rank-C2 { background: #d5e5f5; }
 .rank-C { background: #f7dfb4; }
-.rank-D { background: #e9def0; }
 .remove { height: 34px; width: 34px; border: 0; border-radius: 7px; background: transparent; color: #873f39; font-size: 1.35rem; }
 .remove:hover { background: #faebe5; }
 .empty {

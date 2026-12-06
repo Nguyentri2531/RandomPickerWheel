@@ -1,7 +1,13 @@
-export const rankPoints = { S: 5, A: 4, B: 3, C: 2, D: 1 } as const
+export const rankPoints = { A: 4, B: 3, C2: 3, C: 2 } as const
 export type Rank = keyof typeof rankPoints
-export type Player = { name: string; rank: Rank }
-export type DrawInput = { teamCount: number; teamSize: number; players: Player[] }
+export type Player = {
+  name: string
+  rank: Rank
+  position?: 'SETTER' | 'OTHER'
+  fixedTeamNumber?: number
+}
+type DrawSettings = { teamCount: number; teamSize: number }
+export type DrawInput = DrawSettings & ({ players: Player[] } | { useActivePlayers: true })
 export type DrawResult = {
   id: string
   createdAt: string
@@ -11,7 +17,7 @@ export type DrawResult = {
 
 const origin = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
-async function request(path: string, init?: RequestInit): Promise<DrawResult> {
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(origin + path, init)
@@ -26,7 +32,7 @@ async function request(path: string, init?: RequestInit): Promise<DrawResult> {
 }
 
 export function createDraw(input: DrawInput) {
-  return request('/api/draws', {
+  return request<DrawResult>('/api/draws', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -34,5 +40,9 @@ export function createDraw(input: DrawInput) {
 }
 
 export function readDraw(id: string, signal?: AbortSignal) {
-  return request('/api/draws/' + encodeURIComponent(id), { signal })
+  return request<DrawResult>('/api/draws/' + encodeURIComponent(id), { signal })
+}
+
+export function readActivePlayers() {
+  return request<Player[]>('/api/draws/active-players')
 }
