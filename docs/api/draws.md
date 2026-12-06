@@ -4,7 +4,7 @@ Trang này mô tả hợp đồng API đang chạy. Các luật xếp đội b�
 
 ## Tạo kết quả
 
-`POST /api/draws` nhận JSON gồm `teamCount`, `teamSize` và `players`. Một phần tử `players` có `name` (tối đa 80 ký tự) và `rank` (S, A, B, C hoặc D).
+`POST /api/draws` nhận JSON gồm `teamCount`, `teamSize` và `players`. Một phần tử `players` có `name` (tối đa 80 ký tự) và `rank` (A, B, C2 hoặc C).
 
 ```json
 {
