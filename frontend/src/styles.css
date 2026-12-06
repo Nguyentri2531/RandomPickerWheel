@@ -102,6 +102,7 @@ input::placeholder { color: #666f6f; }
 .rank-S { background: #e8f1a8; }
 .rank-A { background: #d1e8c3; }
 .rank-B { background: #cfe9e3; }
+.rank-C2 { background: #d5e5f5; }
 .rank-C { background: #f7dfb4; }
 .rank-D { background: #e9def0; }
 .remove { height: 34px; width: 34px; border: 0; border-radius: 7px; background: transparent; color: #873f39; font-size: 1.35rem; }
