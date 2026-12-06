@@ -58,9 +58,6 @@ class DrawService {
             if (!names.add(name.toLowerCase(Locale.ROOT))) {
                 throw invalidInput("Tên người chơi bị trùng: " + name);
             }
-            if (player.rank() == Rank.S || player.rank() == Rank.D) {
-                throw invalidInput("Hạng người chơi phải là A, B, C2 hoặc C.");
-            }
             if (player.rank() == Rank.C2 && player.position() == Position.OTHER) {
                 throw invalidInput("Hạng C2 dành cho người chơi ở vị trí chuyền hai.");
             }

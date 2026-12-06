@@ -30,5 +30,3 @@ Trả `201` gồm `id`, `createdAt`, `scoreGap` và `teams`. Mỗi đội có `n
 ## Mở lại kết quả
 
 `GET /api/draws/{id}` trả `200` với cùng cấu trúc hoặc `404` nếu không tìm thấy. Liên kết kết quả trên frontend chứa mã kết quả. Giữ liên kết trong phạm vi người cần xem danh sách.
-
-Kết quả được tạo trước khi cập nhật luật có thể chứa hạng S hoặc D cùng điểm đã lưu lúc đó.

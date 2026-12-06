@@ -31,10 +31,7 @@ public record DrawRequest(
         A(4),
         B(3),
         C2(3),
-        C(2),
-        // Retained for saved results created before the current ranking rules.
-        S(5),
-        D(1);
+        C(2);
 
         private final int points;
 

@@ -8,12 +8,11 @@ export type Player = {
 }
 type DrawSettings = { teamCount: number; teamSize: number }
 export type DrawInput = DrawSettings & ({ players: Player[] } | { useActivePlayers: true })
-type ResultPlayer = Omit<Player, 'rank'> & { rank: Rank | 'S' | 'D' }
 export type DrawResult = {
   id: string
   createdAt: string
   scoreGap: number
-  teams: { number: number; score: number; players: ResultPlayer[] }[]
+  teams: { number: number; score: number; players: Player[] }[]
 }
 
 const origin = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')

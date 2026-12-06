@@ -7,11 +7,12 @@ import com.randompickerwheel.draw.DrawRequest.Player;
 import com.randompickerwheel.draw.DrawRequest.Position;
 import com.randompickerwheel.draw.DrawRequest.Rank;
 import com.randompickerwheel.draw.DrawResult.Team;
-import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -31,9 +32,6 @@ class DrawIntegrationTest {
 
     @Value("${local.server.port}")
     int port;
-
-    @Autowired
-    DrawRepository repository;
 
     @Test
     void createsAndReopensASavedDraw() {
@@ -89,30 +87,21 @@ class DrawIntegrationTest {
         assertThat(result.teams()).flatExtracting(Team::players).containsExactlyInAnyOrder(roster);
     }
 
-    @Test
-    void reopensResultsWithLegacyRanks() {
-        var result = new DrawResult(
-                UUID.randomUUID(),
-                Instant.now(),
-                4,
-                List.of(
-                        new Team(1, 5, List.of(new Player("An", Rank.S, null, null))),
-                        new Team(2, 1, List.of(new Player("Bảo", Rank.D, null, null)))));
-        repository.save(result);
-
-        assertThat(RestClient.create("http://localhost:" + port)
-                        .get()
-                        .uri("/api/draws/{id}", result.id())
-                        .retrieve()
-                        .body(DrawResult.class))
-                .isEqualTo(result);
+    @ParameterizedTest
+    @ValueSource(strings = {"S", "D"})
+    void rejectsUnsupportedRanks(String rank) {
+        assertBadRequest(Map.of(
+                "teamCount", 2,
+                "teamSize", 1,
+                "players", List.of(Map.of("name", "An", "rank", "A"), Map.of("name", "Bảo", "rank", rank))));
     }
 
     @Test
-    void rejectsDuplicateNamesLegacyRanksAndDrawsWithoutEnoughRankAPlayers() {
-        assertBadRequest(List.of(new Player("An", Rank.A, null, null), new Player(" an ", Rank.A, null, null)));
-        assertBadRequest(List.of(new Player("An", Rank.A, null, null), new Player("Bảo", Rank.S, null, null)));
-        assertBadRequest(List.of(new Player("An", Rank.A, null, null), new Player("Bảo", Rank.C2, null, null)));
+    void rejectsDuplicateNamesAndDrawsWithoutEnoughRankAPlayers() {
+        var duplicates = List.of(new Player("An", Rank.A, null, null), new Player(" an ", Rank.A, null, null));
+        var tooFewRankA = List.of(new Player("An", Rank.A, null, null), new Player("Bảo", Rank.C2, null, null));
+        assertBadRequest(new DrawRequest(2, 1, duplicates, false));
+        assertBadRequest(new DrawRequest(2, 1, tooFewRankA, false));
     }
 
     @Test
@@ -137,13 +126,10 @@ class DrawIntegrationTest {
                         error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
     }
 
-    private void assertBadRequest(List<Player> players) {
+    private void assertBadRequest(Object request) {
         RestClient client = RestClient.create("http://localhost:" + port);
-        assertThatThrownBy(() -> client.post()
-                        .uri("/api/draws")
-                        .body(new DrawRequest(2, 1, players, false))
-                        .retrieve()
-                        .toBodilessEntity())
+        assertThatThrownBy(() ->
+                        client.post().uri("/api/draws").body(request).retrieve().toBodilessEntity())
                 .isInstanceOfSatisfying(
                         RestClientResponseException.class,
                         error -> assertThat(error.getStatusCode().value()).isEqualTo(400));
