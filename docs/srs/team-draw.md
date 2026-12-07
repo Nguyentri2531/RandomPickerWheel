@@ -7,11 +7,19 @@
 - Thang chiến lực được nêu trong README là A = 4, B = 3, C2 = 3 và C = 2. Người chơi ở vị trí chuyền hai được xếp là C2.
 - Danh sách đăng ký có thể có số người khác nhau giữa các hạng.
 
-## Luồng chia đội
+## Chọn người và công bố đội hình
 
-Ban tổ chức nhập danh sách riêng hoặc dùng danh sách người đang tham gia đã lưu trong cơ sở dữ liệu. Tên trong một lượt chia phải duy nhất sau khi bỏ khoảng trắng đầu cuối và bỏ qua khác biệt chữ hoa, chữ thường. Khi dùng danh sách đã lưu, backend đọc lại danh sách tại thời điểm chia và giữ người đã có đội chỉ định ở đúng đội đó.
+Trang mở ở chế độ chọn người tự do. Người dùng nhập tên và hạng, rồi quay từ danh sách. Popup hiện tên và hạng của người được chọn. Xác nhận sẽ đưa người đó khỏi vòng quay. Khi còn người cuối cùng, trang hiển thị người đó và dừng quay.
 
-Thiết lập số đội và quân số mỗi đội theo thể thức giải. Chỉ cho quay khi số người đúng bằng tích hai giá trị. Phiên bản đầu hỗ trợ 2 đến 16 đội, 1 đến 16 người mỗi đội và tối đa 32 người mỗi lượt.
+Biểu tượng con mắt ở cuối trang mở ô nhập mã. Sau khi backend xác nhận mã đúng, trang tải 24 người đang hoạt động, bắt đầu ở Đội 1 và hiện các nút hạng A, B, C2, C. Chọn hạng sẽ lọc vòng quay theo hạng của người chưa được công bố.
+
+Backend xác nhận người công bố theo đội chỉ định và hạng còn suất. Vòng quay dừng ở người backend trả về. Xác nhận sẽ thêm người vào đội. Sau bốn người, trang báo đủ quân số và chuyển sang đội tiếp theo. Sau Đội 6, trang hiển thị toàn bộ đội hình.
+
+Tải lại trang sẽ mở chế độ chọn người tự do. Nhập lại mã sẽ bắt đầu phiên công bố mới từ Đội 1. Phiên công bố chỉ lưu tiến độ tạm thời và đọc đội hình từ dữ liệu đã gán.
+
+## API chia đội theo cấu hình
+
+API chia đội từ danh sách do người gọi cung cấp hỗ trợ 2 đến 16 đội, 1 đến 16 người mỗi đội và tối đa 32 người mỗi lượt. Số người phải đúng bằng số đội nhân số người mỗi đội. Tên trong một lượt phải duy nhất sau khi bỏ khoảng trắng đầu cuối và bỏ qua khác biệt chữ hoa, chữ thường.
 
 Hạng A, B, C2 và C có lần lượt 4, 3, 3 và 2 điểm. Các đội có quân số bằng nhau. Trong số các cách chia hợp lệ, chọn phương án có chênh lệch điểm giữa đội cao nhất và thấp nhất nhỏ nhất. Vòng quay xáo thứ tự khi tìm phương án, nên các lượt quay có thể cho kết quả khác nhau.
 

@@ -24,11 +24,7 @@ class DrawService {
     }
 
     DrawResult create(DrawRequest request) {
-        boolean hasManualPlayers = request.players() != null;
-        if (request.useActivePlayers() == hasManualPlayers) {
-            throw invalidInput("Chọn một nguồn danh sách người chơi.");
-        }
-        List<Player> players = request.useActivePlayers() ? activePlayers() : request.players();
+        List<Player> players = request.players();
         int capacity = request.teamCount() * request.teamSize();
         if (capacity > 32 || players.size() != capacity) {
             throw invalidInput("Có %d người đăng ký, cần %d người theo cấu hình hiện tại, tối đa 32 người."
@@ -41,10 +37,6 @@ class DrawService {
         var result = new DrawResult(UUID.randomUUID(), Instant.now(), gap, teams);
         repository.save(result);
         return result;
-    }
-
-    List<Player> activePlayers() {
-        return repository.findActivePlayers();
     }
 
     private List<Player> normalize(List<Player> players, int teamCount) {

@@ -7,6 +7,10 @@ import com.randompickerwheel.draw.DrawRequest.Player;
 import com.randompickerwheel.draw.DrawRequest.Position;
 import com.randompickerwheel.draw.DrawRequest.Rank;
 import com.randompickerwheel.draw.DrawResult.Team;
+import com.randompickerwheel.draw.TeamRevealService.Progress;
+import com.randompickerwheel.draw.TeamRevealService.Selection;
+import com.randompickerwheel.draw.TeamRevealService.Start;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,8 +26,9 @@ import org.springframework.web.client.RestClientResponseException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "app.reveal-pin=1234")
 @Testcontainers
 class DrawIntegrationTest {
     @Container
@@ -43,7 +48,7 @@ class DrawIntegrationTest {
                 new Player("Dũng", Rank.B, null, null));
         var created = client.post()
                 .uri("/api/draws")
-                .body(new DrawRequest(2, 2, players, false))
+                .body(new DrawRequest(2, 2, players))
                 .retrieve()
                 .toEntity(DrawResult.class);
 
@@ -65,26 +70,62 @@ class DrawIntegrationTest {
     @Sql(
             statements = "DELETE FROM players WHERE name = 'Người nghỉ'",
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
-    void drawsTheActiveRosterAndHonorsFixedTeams() {
+    void revealsEveryFixedTeamInOrderAndRestartsWithANewSession() {
         RestClient client = RestClient.create("http://localhost:" + port);
-        var roster = client.get().uri("/api/draws/active-players").retrieve().body(Player[].class);
-        assertThat(roster).hasSize(24);
+        assertThatThrownBy(() -> client.post()
+                        .uri("/api/reveals")
+                        .body(Map.of("pin", "9999"))
+                        .retrieve()
+                        .toBodilessEntity())
+                .isInstanceOfSatisfying(
+                        RestClientResponseException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(401));
 
-        var result = client.post()
-                .uri("/api/draws")
-                .body(new DrawRequest(6, 4, null, true))
+        var payload = client.post()
+                .uri("/api/reveals")
+                .body(Map.of("pin", "1234"))
                 .retrieve()
-                .body(DrawResult.class);
+                .body(String.class);
+        assertThat(payload).doesNotContain("fixedTeamNumber", "Người nghỉ");
+        var started = JsonMapper.builder().build().readValue(payload, Start.class);
+        assertThat(started.players()).hasSize(24);
+        assertThat(started.teamCount()).isEqualTo(6);
+        assertThat(started.teamSize()).isEqualTo(4);
+        var progress = started.progress();
+        var selections = new ArrayList<Selection>();
+        for (int team = 1; team <= 6; team++) {
+            assertThat(progress.teamNumber()).isEqualTo(team);
+            for (int seat = 0; seat < 4; seat++) {
+                var rank = progress.availableRanks().getFirst();
+                var selected = client.post()
+                        .uri("/api/reveals/{id}/next", started.id())
+                        .body(Map.of("rank", rank))
+                        .retrieve()
+                        .body(Selection.class);
+                assertThat(selected.teamNumber()).isEqualTo(team);
+                assertThat(selected.player().rank()).isEqualTo(rank);
+                selections.add(selected);
+                progress = client.post()
+                        .uri("/api/reveals/{id}/confirm", started.id())
+                        .body(Map.of("name", selected.player().name()))
+                        .retrieve()
+                        .body(Progress.class);
+            }
+        }
+        assertThat(progress.teamNumber()).isNull();
+        assertThat(selections).extracting(Selection::player).containsExactlyInAnyOrderElementsOf(started.players());
+        assertThat(selections.stream()
+                        .filter(entry -> entry.teamNumber() == 1)
+                        .map(entry -> entry.player().name()))
+                .containsExactlyInAnyOrder("An", "Âu", "Nôm", "Trí");
 
-        assertThat(result.scoreGap()).isZero();
-        assertThat(result.teams()).hasSize(6).allSatisfy(team -> {
-            assertThat(team.score()).isEqualTo(12);
-            assertThat(team.players()).hasSize(4).anyMatch(player -> player.rank() == Rank.A);
-            assertThat(team.players())
-                    .filteredOn(player -> player.fixedTeamNumber() != null)
-                    .allSatisfy(player -> assertThat(player.fixedTeamNumber()).isEqualTo(team.number()));
-        });
-        assertThat(result.teams()).flatExtracting(Team::players).containsExactlyInAnyOrder(roster);
+        var restarted = client.post()
+                .uri("/api/reveals")
+                .body(Map.of("pin", "1234"))
+                .retrieve()
+                .body(Start.class);
+        assertThat(restarted.id()).isNotEqualTo(started.id());
+        assertThat(restarted.progress()).isEqualTo(started.progress());
     }
 
     @ParameterizedTest
@@ -100,8 +141,8 @@ class DrawIntegrationTest {
     void rejectsDuplicateNamesAndDrawsWithoutEnoughRankAPlayers() {
         var duplicates = List.of(new Player("An", Rank.A, null, null), new Player(" an ", Rank.A, null, null));
         var tooFewRankA = List.of(new Player("An", Rank.A, null, null), new Player("Bảo", Rank.C2, null, null));
-        assertBadRequest(new DrawRequest(2, 1, duplicates, false));
-        assertBadRequest(new DrawRequest(2, 1, tooFewRankA, false));
+        assertBadRequest(new DrawRequest(2, 1, duplicates));
+        assertBadRequest(new DrawRequest(2, 1, tooFewRankA));
     }
 
     @Test
@@ -111,7 +152,7 @@ class DrawIntegrationTest {
 
         assertThatThrownBy(() -> client.post()
                         .uri("/api/draws")
-                        .body(new DrawRequest(2, 2, players, false))
+                        .body(new DrawRequest(2, 2, players))
                         .retrieve()
                         .toBodilessEntity())
                 .isInstanceOfSatisfying(

@@ -1,8 +1,6 @@
 package com.randompickerwheel.draw;
 
-import com.randompickerwheel.draw.DrawRequest.Player;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -28,11 +26,6 @@ class DrawController {
     @ResponseStatus(HttpStatus.CREATED)
     DrawResult create(@Valid @RequestBody DrawRequest request) {
         return service.create(request);
-    }
-
-    @GetMapping("/active-players")
-    List<Player> activePlayers() {
-        return service.activePlayers();
     }
 
     @GetMapping("/{id}")

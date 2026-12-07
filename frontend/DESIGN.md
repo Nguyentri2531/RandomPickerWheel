@@ -1,8 +1,8 @@
 # Giao diện RandomPickerWheel
 
-Giao diện theo thứ tự nhập danh sách, chỉnh số đội, quay và đọc kết quả.
+Giao diện theo thứ tự nhập danh sách, quay và xác nhận người được chọn. Chế độ công bố đội hình mở từ biểu tượng con mắt ở cuối trang.
 
-- Chính giữa trang là hai bảng nhập người chơi và cấu hình. Trên điện thoại chúng xếp theo thứ tự thao tác.
+- Vòng quay nằm cạnh bảng danh sách và kết quả. Trên điện thoại vòng quay đứng trước bảng danh sách.
 - Xanh đậm dùng cho văn bản và hành động chính. Nền ngà, viền nhạt và nhãn hạng có màu riêng. Luôn hiện chữ hạng trên nhãn.
-- Vòng quay minh họa thao tác chia toàn bộ danh sách. Kết quả bên dưới là dữ liệu đã được máy chủ lưu.
+- Mỗi lát trên vòng quay mang tên một người. Trong chế độ công bố, các nút hạng lọc tên hiển thị và kim dừng ở người do máy chủ trả về.
 - Giữ đường viền khi dùng bàn phím. Dừng chuyển động của vòng quay khi thiết bị đặt chế độ giảm chuyển động.
