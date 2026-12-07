@@ -4,6 +4,7 @@ import type { RefObject } from 'react'
 const colors = ['#5ea3e3', '#6fd499', '#f5db68', '#a97dc6']
 const center = 260
 const radius = 248
+export const spinTurnMs = 1150
 
 function point(angle: number) {
   const rad = angle * Math.PI / 180
@@ -12,6 +13,13 @@ function point(angle: number) {
 
 export function sliceCenterAngle(index: number, count: number) {
   return (index + 0.5) * 360 / count - 90
+}
+
+export function wheelLanding(currentAngle: number, targetAngle: number) {
+  const remainingAngle = ((targetAngle - currentAngle) % 360 + 360) % 360
+  const travel = 360 + remainingAngle
+  // Quadratic ease-out starts at twice its average speed.
+  return { angle: currentAngle + travel, duration: travel * 2 * spinTurnMs / 360 }
 }
 
 type WheelProps = {

@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import { confirmReveal, nextReveal, rankPoints, startReveal } from './api'
 import type { Rank, RevealPlayer, RevealSelection, RevealSession } from './api'
-import Wheel, { sliceCenterAngle } from './Wheel'
+import Wheel, { sliceCenterAngle, spinTurnMs, wheelLanding } from './Wheel'
 
 const ranks = Object.keys(rankPoints) as Rank[]
-const spinDuration = 950
 
 type Tab = 'entries' | 'results'
 type PickedPlayer = { player: RevealPlayer; teamNumber?: number }
@@ -104,7 +103,7 @@ export default function App() {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const rotate = (degrees: number) => ({ transform: 'rotate(' + degrees + 'deg)' })
     const spin = motion.matches ? undefined : wheel.current?.animate?.(
-      [rotate(angle), rotate(angle + 360)], { duration: spinDuration, iterations: Infinity },
+      [rotate(angle), rotate(angle + 360)], { duration: spinTurnMs, iterations: Infinity },
     )
     let landing: Animation | undefined
     const stopForReducedMotion = () => {
@@ -123,11 +122,11 @@ export default function App() {
       const target = -sliceCenterAngle(index, wheelPlayers.length)
       if (spin && !motion.matches && spin.playState !== 'idle') {
         const elapsed = typeof spin.currentTime === 'number' ? spin.currentTime : 0
-        const current = angle + elapsed * 360 / spinDuration
-        const distance = ((target - current) % 360 + 360) % 360
-        landing = wheel.current?.animate?.([rotate(current), rotate(current + 360 + distance)], {
-          duration: 800,
-          easing: 'cubic-bezier(.2,.65,.25,1)',
+        const current = angle + elapsed * 360 / spinTurnMs
+        const stop = wheelLanding(current, target)
+        landing = wheel.current?.animate?.([rotate(current), rotate(stop.angle)], {
+          duration: stop.duration,
+          easing: 'cubic-bezier(.333333,.666667,.666667,1)',
           fill: 'forwards',
         })
         spin.cancel()
@@ -212,30 +211,15 @@ export default function App() {
         </div>
       </header>
 
-      <main className={collapsed ? 'stage stage-collapsed' : 'stage'}>
+      <main className={'stage' + (collapsed ? ' stage-collapsed' : '') + (session ? ' stage-reveal' : '')}>
         <section className="wheel-stage" aria-label={session ? 'Vòng quay công bố đội hình' : 'Vòng quay chọn người'}>
           <Wheel labels={wheelPlayers.map((player) => player.name)} wheel={wheel} angle={angle} busy={busy}
             locked={busy || unlocking || !!selection || !!lastPlayer || activeTeam === null}
             revealMode={!!session} onSpin={spinWheel} />
-          {session && (
-            <div className="reveal-ranks" role="group" aria-label="Chọn hạng người chơi">
-              {ranks.map((item) => (
-                <button key={item} type="button" className={'rank rank-' + item}
-                  aria-pressed={selectedRank === item} disabled={busy || !!selection}
-                  onClick={() => { setSelectedRank(item); setAngle(0) }}>
-                  {item}
-                </button>
-              ))}
-            </div>
-          )}
           <p className="wheel-status" aria-live="polite">
             {busy ? 'Đang xử lý lượt quay…'
               : lastPlayer ? 'Người cuối cùng: ' + lastPlayer.name + ' · Hạng ' + lastPlayer.rank
-              : !session ? remainingPlayers.length + ' người trên vòng quay'
-              : activeTeam === null ? 'Đã công bố đủ ' + session.teamCount + ' đội.'
-              : 'Đội ' + activeTeam + ' · '
-                + revealed.filter((entry) => entry.teamNumber === activeTeam).length + '/' + session.teamSize
-                + ' người · Hạng còn suất: ' + session.progress.availableRanks.join(', ')}
+              : wheelPlayers.length + ' người trên vòng quay'}
           </p>
         </section>
 
@@ -293,36 +277,34 @@ export default function App() {
                 </button>
               </div>
               <div className="tabpanel" id="results-panel" role="tabpanel" aria-labelledby="results-tab" hidden={tab !== 'results'}>
-                {session ? (
-                  <div className="team-grid">
-                    {Array.from({ length: session.teamCount }, (_, index) => {
-                      const team = index + 1
-                      const members = revealed.filter((entry) => entry.teamNumber === team)
-                      return (
-                        <article className="team-card" key={team}>
-                          <div className="team-card-top">
-                            <h2>Đội {team}</h2><span>{members.length}/{session.teamSize}</span>
-                          </div>
-                          <ul>{members.map(({ player }) => (
-                            <li key={player.name}><span className={'rank rank-' + player.rank}>{player.rank}</span>{player.name}</li>
-                          ))}</ul>
-                        </article>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <ol className="player-list">
-                    {manualResults.map(({ player }, index) => (
-                      <li key={index}><span className={'rank rank-' + player.rank}>{player.rank}</span>{player.name}</li>
-                    ))}
-                    {lastPlayer && <li><span className={'rank rank-' + lastPlayer.rank}>{lastPlayer.rank}</span>{lastPlayer.name}</li>}
-                  </ol>
-                )}
+                <ol className="player-list">
+                  {results.map(({ player }, index) => <li key={index}>{player.name}</li>)}
+                </ol>
               </div>
             </div>
           )}
         </aside>
       </main>
+
+      {session && (
+        <section className="reveal-controls" aria-label="Điều khiển công bố">
+          <div className="reveal-ranks" role="group" aria-label="Chọn hạng người chơi">
+            {ranks.map((item) => (
+              <button key={item} type="button" className={'rank rank-' + item}
+                aria-pressed={selectedRank === item} disabled={busy || !!selection}
+                onClick={() => { setSelectedRank(item); setAngle(0) }}>
+                {item}
+              </button>
+            ))}
+          </div>
+          <p className="wheel-status" aria-live="polite">
+            {activeTeam === null ? 'Đã công bố đủ ' + session.teamCount + ' đội.'
+              : 'Đội ' + activeTeam + ' · '
+                + revealed.filter((entry) => entry.teamNumber === activeTeam).length + '/' + session.teamSize
+                + ' người · Hạng còn suất: ' + session.progress.availableRanks.join(', ')}
+          </p>
+        </section>
+      )}
 
       <footer className="access-footer">
         {!session && <button type="button" className="eye-button" aria-expanded={showPin}
