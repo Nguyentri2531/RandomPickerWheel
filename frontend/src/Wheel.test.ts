@@ -16,13 +16,17 @@ describe('wheel landing', () => {
     [45, 45],
     [373, 45],
     [85, -45],
-  ])('lands from %s° on %s° without increasing speed', (current, target) => {
+  ])('takes three extra seconds to land from %s° on %s°', (current, target) => {
     const stop = wheelLanding(current, target)
     const distance = stop.angle - current
+    const [startX, startY, endX, endY] = stop.easing.slice('cubic-bezier('.length, -1).split(',').map(Number)
 
-    expect(distance).toBeGreaterThanOrEqual(360)
-    expect(distance).toBeLessThan(720)
+    expect(distance).toBeGreaterThanOrEqual(720)
+    expect(distance).toBeLessThan(1080)
     expect((stop.angle - target) % 360).toBeCloseTo(0)
-    expect(2 * distance / stop.duration).toBeCloseTo(360 / spinTurnMs)
+    expect(stop.duration - 2 * (distance - 360) * spinTurnMs / 360).toBeCloseTo(3000)
+    expect(distance / stop.duration * startY / startX).toBeCloseTo(360 / spinTurnMs)
+    expect((1 - endY) / (1 - endX)).toBe(0)
+    expect(startY).toBeGreaterThanOrEqual(1 - startY)
   })
 })

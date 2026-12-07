@@ -126,7 +126,7 @@ export default function App() {
         const stop = wheelLanding(current, target)
         landing = wheel.current?.animate?.([rotate(current), rotate(stop.angle)], {
           duration: stop.duration,
-          easing: 'cubic-bezier(.333333,.666667,.666667,1)',
+          easing: stop.easing,
           fill: 'forwards',
         })
         spin.cancel()
