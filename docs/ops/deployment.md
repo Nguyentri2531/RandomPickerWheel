@@ -14,7 +14,8 @@
 2. Nối Render với repo qua GitHub và tạo Blueprint từ `render.yaml`. Cấu hình dịch vụ theo nhánh `develop` và `main`.
 3. Đặt `DATABASE_URL` theo dạng JDBC `jdbc:postgresql://HOST/DB?sslmode=require`, cùng `DATABASE_USER` và `DATABASE_PASSWORD` tương ứng trong Render. Dùng hostname trực tiếp của Neon cho dịch vụ chạy Flyway.
 4. Đặt `CORS_ORIGINS` theo URL frontend đã cấp. Production dùng URL production. Staging chấp nhận URL staging và mẫu tên Preview giới hạn trong dự án. Các giá trị cách nhau bằng dấu phẩy. Kiểm tra domain thực tế trước khi lưu.
-5. Kiểm tra `/actuator/health` trả `UP` ở mỗi môi trường. Gói Render Free có thể mất thời gian khởi động lại sau khi rảnh.
+5. Đặt `REVEAL_PIN` trong biến môi trường của từng backend dùng chế độ công bố.
+6. Kiểm tra `/actuator/health` trả `UP` ở mỗi môi trường. Gói Render Free có thể mất thời gian khởi động lại sau khi rảnh.
 
 ## Vercel
 
@@ -24,7 +25,7 @@
 
 ## Nghiệm thu
 
-Chọn “Dùng danh sách đã lưu” trên môi trường có dữ liệu khởi tạo và chia 24 người thành 6 đội, mỗi đội 4 người. Xác nhận mỗi đội có một người hạng A trở lên, đúng 12 điểm và những người đã được chỉ định vẫn ở đội 2 hoặc đội 5 tương ứng. Mở liên kết kết quả ở cửa sổ mới và đối chiếu với kết quả ban đầu. Thử trên cả Preview và production.
+Mở ô mã ở cuối trang, nhập mã công bố và kiểm tra vòng quay có thể lọc theo hạng. Công bố 24 người theo thứ tự Đội 1 đến Đội 6. Đối chiếu mỗi đội có đúng bốn người theo chỉ định trong PostgreSQL. Tải lại trang, nhập lại mã và kiểm tra tiến độ bắt đầu từ Đội 1.
 
 Kiểm tra trực tiếp API bằng Node.js 24 từ thư mục gốc:
 

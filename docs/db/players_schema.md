@@ -15,5 +15,6 @@ Migration `V202612062205__create_players.sql` khởi tạo bảng `players` vớ
 ## Dữ liệu khởi tạo và quy tắc đọc
 
 - Migration `V202612062210__seed_players.sql` nạp sẵn danh sách 24 người chơi mặc định cho giải đấu.
-- Khi ban tổ chức chọn danh sách đã lưu, backend truy vấn các bản ghi có `is_active = TRUE`. Những người chơi có giá trị `fixed_team_number` được phân bổ trước vào đội tương ứng. Các vị trí còn lại được điền theo luật chia đội. Hạng C2 thể hiện vị trí chuyền hai.
-- Danh sách khởi tạo có 24 người. Cấu hình 6 đội × 4 người cho phép giữ các chỉ định ở đội 2 và đội 5.
+- Migration `V202612080001__assign_player_teams.sql` gán đủ 24 người vào 6 đội, mỗi đội 4 người.
+- Backend đọc các bản ghi có `is_active = TRUE` sau khi xác nhận mã. Mỗi người được công bố vào đội mang số `fixed_team_number` đã lưu. Hạng C2 thể hiện vị trí chuyền hai.
+- Bảng `draws` lưu lịch sử kết quả của API chia đội. Phiên công bố giữ tiến độ trong bộ nhớ của backend.

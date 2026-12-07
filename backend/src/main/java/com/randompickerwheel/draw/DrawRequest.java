@@ -12,8 +12,7 @@ import java.util.List;
 public record DrawRequest(
         @Min(2) @Max(16) int teamCount,
         @Min(1) @Max(16) int teamSize,
-        @Size(min = 2, max = 32) List<@NotNull @Valid Player> players,
-        boolean useActivePlayers) {
+        @NotNull @Size(min = 2, max = 32) List<@NotNull @Valid Player> players) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Player(

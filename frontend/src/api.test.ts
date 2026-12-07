@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDraw, readActivePlayers, readDraw } from './api'
+import { confirmReveal, createDraw, nextReveal, readDraw, startReveal } from './api'
 
 const draw = {
   id: '68abf7e2-b987-474d-af1b-885bf55c3975',
@@ -27,21 +27,30 @@ describe('draw API', () => {
     })
   })
 
-  it('loads the active roster and asks the server to use it for a draw', async () => {
-    const roster = [{ name: 'An', rank: 'A', fixedTeamNumber: 2 }]
+  it('starts a protected reveal and confirms a player from the requested rank', async () => {
+    const player = { name: 'An', rank: 'A' }
+    const progress = { teamNumber: 1, availableRanks: ['A', 'B'] }
+    const start = { id: draw.id, teamCount: 6, teamSize: 4, players: [player], progress }
+    const selection = { teamNumber: 1, player }
+    const nextProgress = { teamNumber: 1, availableRanks: ['B'] }
     const fetch = vi.fn()
-      .mockResolvedValueOnce(Response.json(roster))
-      .mockResolvedValueOnce(Response.json(draw, { status: 201 }))
+      .mockResolvedValueOnce(Response.json(start))
+      .mockResolvedValueOnce(Response.json(selection))
+      .mockResolvedValueOnce(Response.json(nextProgress))
     vi.stubGlobal('fetch', fetch)
 
-    await expect(readActivePlayers()).resolves.toEqual(roster)
-    expect(fetch).toHaveBeenNthCalledWith(1, '/api/draws/active-players', undefined)
-
-    const settings = { teamCount: 6, teamSize: 4, useActivePlayers: true } as const
-    await expect(createDraw(settings)).resolves.toEqual(draw)
-    expect(fetch).toHaveBeenNthCalledWith(2, '/api/draws', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings),
-    })
+    await expect(startReveal('1234')).resolves.toEqual(start)
+    expect(fetch).toHaveBeenNthCalledWith(1, '/api/reveals', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ pin: '1234' }),
+    }))
+    await expect(nextReveal(start.id, 'A')).resolves.toEqual(selection)
+    expect(fetch).toHaveBeenNthCalledWith(2, '/api/reveals/' + start.id + '/next', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ rank: 'A' }),
+    }))
+    await expect(confirmReveal(start.id, player.name)).resolves.toEqual(nextProgress)
+    expect(fetch).toHaveBeenNthCalledWith(3, '/api/reveals/' + start.id + '/confirm', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ name: 'An' }),
+    }))
   })
 
   it('reads a saved result by its identifier', async () => {

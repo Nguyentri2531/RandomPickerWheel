@@ -7,13 +7,24 @@ export type Player = {
   fixedTeamNumber?: number
 }
 type DrawSettings = { teamCount: number; teamSize: number }
-export type DrawInput = DrawSettings & ({ players: Player[] } | { useActivePlayers: true })
+export type DrawInput = DrawSettings & { players: Player[] }
 export type DrawResult = {
   id: string
   createdAt: string
   scoreGap: number
   teams: { number: number; score: number; players: Player[] }[]
 }
+
+export type RevealPlayer = Pick<Player, 'name' | 'rank'>
+export type RevealProgress = { teamNumber: number | null; availableRanks: Rank[] }
+export type RevealSession = {
+  id: string
+  teamCount: number
+  teamSize: number
+  players: RevealPlayer[]
+  progress: RevealProgress
+}
+export type RevealSelection = { teamNumber: number; player: RevealPlayer }
 
 const origin = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
@@ -31,18 +42,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json()
 }
 
-export function createDraw(input: DrawInput) {
-  return request<DrawResult>('/api/draws', {
+function post<T>(path: string, body: object) {
+  return request<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify(body),
   })
+}
+
+export function createDraw(input: DrawInput) {
+  return post<DrawResult>('/api/draws', input)
 }
 
 export function readDraw(id: string, signal?: AbortSignal) {
   return request<DrawResult>('/api/draws/' + encodeURIComponent(id), { signal })
 }
 
-export function readActivePlayers() {
-  return request<Player[]>('/api/draws/active-players')
+export function startReveal(pin: string) {
+  return post<RevealSession>('/api/reveals', { pin })
+}
+
+export function nextReveal(id: string, rank: Rank) {
+  return post<RevealSelection>('/api/reveals/' + encodeURIComponent(id) + '/next', { rank })
+}
+
+export function confirmReveal(id: string, name: string) {
+  return post<RevealProgress>('/api/reveals/' + encodeURIComponent(id) + '/confirm', { name })
 }

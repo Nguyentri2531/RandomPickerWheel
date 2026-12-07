@@ -4,7 +4,7 @@ API áp dụng [luật chia đội](../srs/team-draw.md#luật-xếp-đội-tron
 
 ## Tạo kết quả
 
-`POST /api/draws` nhận `teamCount` (2–16) và `teamSize` (1–16). Chọn một nguồn danh sách bằng cách gửi mảng `players` hoặc đặt `useActivePlayers` là `true` và bỏ trường `players`. Số người phải bằng tích hai giá trị cấu hình và tối đa 32.
+`POST /api/draws` nhận `teamCount` (2–16), `teamSize` (1–16) và mảng `players` do người gọi cung cấp. Số người phải bằng tích hai giá trị cấu hình và tối đa 32.
 
 Khi gửi `players`, mỗi phần tử có `name` (tối đa 80 ký tự) và `rank` (A, B, C2 hoặc C). Có thể gửi thêm `position` (`SETTER` hoặc `OTHER`) và `fixedTeamNumber` (từ 1 đến số đội). Vị trí `SETTER` được quy về hạng C2. Hạng C2 mặc định có vị trí `SETTER` và không đi cùng `OTHER`.
 
@@ -23,9 +23,13 @@ Khi gửi `players`, mỗi phần tử có `name` (tối đa 80 ký tự) và `r
 
 Trả `201` gồm `id`, `createdAt`, `scoreGap` và `teams`. Mỗi đội có `number`, `score` và `players`. Trả `400` nếu dữ liệu sai, số người không khớp hoặc không có cách chia thỏa tất cả điều kiện.
 
-## Xem danh sách người đang tham gia
+## Công bố đội hình đã lưu
 
-`GET /api/draws/active-players` trả `200` và mảng người chơi đang tham gia. Mỗi phần tử có cùng cấu trúc với phần tử `players` của lượt chia. Khi chọn nguồn này bằng `useActivePlayers`, backend dùng danh sách trong cơ sở dữ liệu tại thời điểm tạo kết quả.
+- `POST /api/reveals` nhận `pin` gồm bốn chữ số. Khi mã đúng, trả mã phiên `id`, cấu hình, danh sách tên và hạng, cùng tiến độ hiện tại. Backend giữ thông tin đội chỉ định trong phiên.
+- `POST /api/reveals/{id}/next` nhận `rank` và trả một người thuộc hạng đó trong đội hiện tại. Khi gọi lại cùng hạng trước lúc xác nhận, API trả cùng người.
+- `POST /api/reveals/{id}/confirm` nhận `name` của người vừa công bố. Trả tiến độ gồm `teamNumber` và `availableRanks`. `teamNumber` là `null` khi hoàn thành.
+
+Phiên hết hạn sau hai giờ hoặc khi backend khởi động lại. Tải lại trang và nhập lại mã để tạo phiên mới.
 
 ## Mở lại kết quả
 

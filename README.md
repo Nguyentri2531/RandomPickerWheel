@@ -1,6 +1,6 @@
 # RandomPickerWheel
 
-Vòng quay chia người đăng ký giải thể thao thành các đội bằng quân số và cân bằng thực lực. Ban tổ chức nhập danh sách riêng hoặc dùng danh sách người đang tham gia đã lưu, rồi chọn số đội và số người mỗi đội. Sau khi quay có thể gửi liên kết để mở lại kết quả.
+RandomPickerWheel có vòng quay chọn người từ danh sách nhập tay và chế độ công bố đội hình thể thao đã lưu trong PostgreSQL. Ở chế độ công bố, ban tổ chức nhập mã rồi công bố từng người theo hạng, từ đội đầu đến đội cuối.
 
 ## Luật xếp đội
 - Mỗi đội có tối đa 12 điểm chiến lực và ít nhất một người hạng A. Đội B–B–B–B không hợp lệ.
@@ -27,6 +27,8 @@ npm run dev
 ```
 
 Mở `http://localhost:5173`. Trên Windows, dùng `mvnw.cmd` thay cho `./mvnw`.
+
+Đặt biến môi trường `REVEAL_PIN` cho backend trước khi chạy để bật chế độ công bố. Nhập mã bốn chữ số qua biểu tượng con mắt cuối trang.
 
 ## Kiểm thử
 
