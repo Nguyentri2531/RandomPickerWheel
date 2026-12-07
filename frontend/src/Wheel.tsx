@@ -5,6 +5,7 @@ const colors = ['#5ea3e3', '#6fd499', '#f5db68', '#a97dc6']
 const center = 260
 const radius = 248
 export const spinTurnMs = 1150
+const extraLandingMs = 3000
 
 function point(angle: number) {
   const rad = angle * Math.PI / 180
@@ -17,9 +18,16 @@ export function sliceCenterAngle(index: number, count: number) {
 
 export function wheelLanding(currentAngle: number, targetAngle: number) {
   const remainingAngle = ((targetAngle - currentAngle) % 360 + 360) % 360
-  const travel = 360 + remainingAngle
-  // Quadratic ease-out starts at twice its average speed.
-  return { angle: currentAngle + travel, duration: travel * 2 * spinTurnMs / 360 }
+  const normalTravel = 360 + remainingAngle
+  const travel = normalTravel + 360
+  const duration = normalTravel * 2 * spinTurnMs / 360 + extraLandingMs
+  // A full additional turn keeps the target angle. Match the entry speed to the running spin.
+  const startControlY = (360 / spinTurnMs) * duration / (3 * travel)
+  return {
+    angle: currentAngle + travel,
+    duration,
+    easing: `cubic-bezier(${1 / 3}, ${startControlY}, ${2 / 3}, 1)`,
+  }
 }
 
 type WheelProps = {
