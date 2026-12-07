@@ -7,10 +7,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
@@ -76,8 +76,12 @@ class TeamRevealService {
         return session(id).next(rank);
     }
 
-    Progress confirm(UUID id, String name) {
-        return session(id).confirm(name);
+    Progress confirm(UUID id, String name, UUID selectionId) {
+        return session(id).confirm(name, selectionId);
+    }
+
+    Progress cancel(UUID id, UUID selectionId) {
+        return session(id).cancel(selectionId);
     }
 
     private Session session(UUID id) {
@@ -121,12 +125,12 @@ class TeamRevealService {
 
     record Start(UUID id, int teamCount, int teamSize, List<RevealPlayer> players, Progress progress) {}
 
-    record Selection(int teamNumber, RevealPlayer player) {}
+    record Selection(UUID selectionId, int teamNumber, RevealPlayer player) {}
 
     private static final class Session {
         private final List<Team> teams;
         private final Instant expiresAt;
-        private final Set<String> confirmed = new HashSet<>();
+        private final Map<String, UUID> confirmed = new HashMap<>();
         private int teamIndex;
         private Selection pending;
 
@@ -137,7 +141,7 @@ class TeamRevealService {
 
         private List<Player> remaining() {
             return teams.get(teamIndex).players().stream()
-                    .filter(player -> !confirmed.contains(player.name()))
+                    .filter(player -> !confirmed.containsKey(player.name()))
                     .toList();
         }
 
@@ -164,21 +168,34 @@ class TeamRevealService {
                     .filter(entry -> entry.rank() == rank)
                     .findFirst()
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Đội này đã đủ hạng đó."));
-            pending = new Selection(teams.get(teamIndex).number(), RevealPlayer.from(player));
+            pending = new Selection(UUID.randomUUID(), teams.get(teamIndex).number(), RevealPlayer.from(player));
             return pending;
         }
 
-        private synchronized Progress confirm(String name) {
-            if (confirmed.contains(name)) {
+        private synchronized Progress confirm(String name, UUID selectionId) {
+            UUID confirmedId = confirmed.get(name);
+            if (confirmedId != null && (selectionId == null || confirmedId.equals(selectionId))) {
                 return progress();
             }
-            if (pending == null || !pending.player().name().equals(name)) {
+            if (pending == null
+                    || !pending.player().name().equals(name)
+                    || selectionId != null && !pending.selectionId().equals(selectionId)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Người này chưa được công bố.");
             }
-            confirmed.add(name);
+            confirmed.put(name, pending.selectionId());
             pending = null;
             if (remaining().isEmpty()) {
                 teamIndex++;
+            }
+            return progress();
+        }
+
+        private synchronized Progress cancel(UUID selectionId) {
+            if (confirmed.containsValue(selectionId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Lượt này đã được xác nhận.");
+            }
+            if (pending != null && pending.selectionId().equals(selectionId)) {
+                pending = null;
             }
             return progress();
         }

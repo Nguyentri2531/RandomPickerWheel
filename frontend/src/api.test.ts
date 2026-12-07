@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { confirmReveal, createDraw, nextReveal, readDraw, startReveal } from './api'
+import { cancelReveal, confirmReveal, createDraw, nextReveal, readDraw, startReveal } from './api'
 
 const draw = {
   id: '68abf7e2-b987-474d-af1b-885bf55c3975',
@@ -31,7 +31,7 @@ describe('draw API', () => {
     const player = { name: 'An', rank: 'A' }
     const progress = { teamNumber: 1, availableRanks: ['A', 'B'] }
     const start = { id: draw.id, teamCount: 6, teamSize: 4, players: [player], progress }
-    const selection = { teamNumber: 1, player }
+    const selection = { selectionId: '9557b88c-0551-410a-a849-f6ff7c35c520', teamNumber: 1, player }
     const nextProgress = { teamNumber: 1, availableRanks: ['B'] }
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json(start))
@@ -47,9 +47,20 @@ describe('draw API', () => {
     expect(fetch).toHaveBeenNthCalledWith(2, '/api/reveals/' + start.id + '/next', expect.objectContaining({
       method: 'POST', body: JSON.stringify({ rank: 'A' }),
     }))
-    await expect(confirmReveal(start.id, player.name)).resolves.toEqual(nextProgress)
+    await expect(confirmReveal(start.id, player.name, selection.selectionId)).resolves.toEqual(nextProgress)
     expect(fetch).toHaveBeenNthCalledWith(3, '/api/reveals/' + start.id + '/confirm', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ name: 'An' }),
+      method: 'POST', body: JSON.stringify({ name: 'An', selectionId: selection.selectionId }),
+    }))
+  })
+
+  it('cancels a pending reveal by selection id', async () => {
+    const progress = { teamNumber: 1, availableRanks: ['A', 'B'] }
+    const fetch = vi.fn().mockResolvedValue(Response.json(progress))
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(cancelReveal(draw.id, 'pending-selection')).resolves.toEqual(progress)
+    expect(fetch).toHaveBeenCalledWith('/api/reveals/' + draw.id + '/cancel', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ selectionId: 'pending-selection' }),
     }))
   })
 

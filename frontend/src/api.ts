@@ -24,7 +24,7 @@ export type RevealSession = {
   players: RevealPlayer[]
   progress: RevealProgress
 }
-export type RevealSelection = { teamNumber: number; player: RevealPlayer }
+export type RevealSelection = { selectionId: string; teamNumber: number; player: RevealPlayer }
 
 const origin = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
@@ -66,6 +66,10 @@ export function nextReveal(id: string, rank: Rank) {
   return post<RevealSelection>('/api/reveals/' + encodeURIComponent(id) + '/next', { rank })
 }
 
-export function confirmReveal(id: string, name: string) {
-  return post<RevealProgress>('/api/reveals/' + encodeURIComponent(id) + '/confirm', { name })
+export function confirmReveal(id: string, name: string, selectionId?: string) {
+  return post<RevealProgress>('/api/reveals/' + encodeURIComponent(id) + '/confirm', { name, selectionId })
+}
+
+export function cancelReveal(id: string, selectionId: string) {
+  return post<RevealProgress>('/api/reveals/' + encodeURIComponent(id) + '/cancel', { selectionId })
 }
