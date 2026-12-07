@@ -87,7 +87,7 @@ export default function App() {
   }
 
   const spinWheel = useCallback(async () => {
-    if (inFlight.current || selection || notice || unlocking) return
+    if (inFlight.current || selection || notice || unlocking || session?.progress.teamNumber === null) return
     if (!session && wheelPlayers.length < 2) {
       setNotice('Cần ít nhất hai người chơi để bắt đầu quay.')
       return
@@ -174,11 +174,6 @@ export default function App() {
         setSession({ ...session, progress })
         setRevealed((current) => [...current, { player: selection.player, teamNumber: pickedTeam }])
         if (!progress.availableRanks.includes(selectedRank)) setSelectedRank(progress.availableRanks[0] ?? 'A')
-        if (progress.teamNumber !== pickedTeam) {
-          setNotice(progress.teamNumber == null
-            ? 'Đã công bố đủ ' + session.teamCount + ' đội.'
-            : 'Đội ' + pickedTeam + ' đã đủ ' + session.teamSize + ' người. Tiếp theo là Đội ' + progress.teamNumber + '.')
-        }
       } else {
         setPlayers((current) => current.filter((player) => player.name !== selection.player.name))
         setManualResults((current) => [...current, selection])
@@ -292,7 +287,7 @@ export default function App() {
         </aside>
       </main>
 
-      {session && (
+      {session && activeTeam !== null && (
         <section className="reveal-controls" aria-label="Điều khiển công bố">
           <div className="reveal-ranks" role="group" aria-label="Chọn hạng người chơi">
             {ranks.map((item) => (
@@ -304,10 +299,9 @@ export default function App() {
             ))}
           </div>
           <p className="wheel-status" aria-live="polite">
-            {activeTeam === null ? 'Đã công bố đủ ' + session.teamCount + ' đội.'
-              : 'Đội ' + activeTeam + ' · '
-                + revealed.filter((entry) => entry.teamNumber === activeTeam).length + '/' + session.teamSize
-                + ' người · Hạng còn suất: ' + session.progress.availableRanks.join(', ')}
+            {'Đội ' + activeTeam + ' · '
+              + revealed.filter((entry) => entry.teamNumber === activeTeam).length + '/' + session.teamSize
+              + ' người · Hạng còn suất: ' + session.progress.availableRanks.join(', ')}
           </p>
         </section>
       )}
