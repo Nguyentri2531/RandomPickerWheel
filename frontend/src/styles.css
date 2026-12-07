@@ -103,6 +103,10 @@ h1, h2, h3, p { margin: 0; }
 .stage-collapsed {
   grid-template-columns: minmax(0, 1fr) 28px;
 }
+.stage-reveal {
+  flex: 0 0 auto;
+  min-block-size: 100svh;
+}
 
 .wheel-stage {
   display: flex;
@@ -145,6 +149,12 @@ h1, h2, h3, p { margin: 0; }
   transform-origin: center;
 }
 
+.reveal-controls {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 12px 20px 24px;
+}
 .reveal-ranks {
   display: flex;
   gap: 8px;
@@ -613,51 +623,6 @@ h1, h2, h3, p { margin: 0; }
 }
 .share-status:empty {
   display: none;
-}
-
-.team-grid {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  padding-right: 2px;
-}
-.team-card {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 12px;
-  background: #fbfcff;
-}
-.team-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-.team-card-top h3 {
-  font-size: .95rem;
-}
-.team-score {
-  color: #215732;
-  background: #e6f4ea;
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: .8rem;
-}
-.team-card ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.team-card li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-block: 4px;
-  border-top: 1px solid #edf0f7;
-  font-size: .88rem;
 }
 
 @media (max-width: 920px) {
