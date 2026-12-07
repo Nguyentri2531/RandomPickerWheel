@@ -9,9 +9,9 @@
 
 ## Chọn người và công bố đội hình
 
-Trang mở ở chế độ chọn người tự do. Người dùng nhập tên và hạng, rồi quay từ danh sách. Popup hiện tên và hạng của người được chọn. Xác nhận sẽ đưa người đó khỏi vòng quay. Khi còn người cuối cùng, trang hiển thị người đó và dừng quay.
+Trang mở ở chế độ chọn người tự do. Người dùng nhập tên và hạng, rồi quay từ danh sách. Popup hiện tên của người được chọn. Xác nhận sẽ đưa người đó khỏi vòng quay. Hủy sẽ giữ người đó trong danh sách và cho quay lại. Khi còn người cuối cùng, trang hiển thị người đó và dừng quay.
 
-Biểu tượng con mắt ở cuối trang mở ô nhập mã. Sau khi backend xác nhận mã đúng, trang tải 24 người đang hoạt động, bắt đầu ở Đội 1 và hiện các nút hạng A, B, C2, C. Chọn hạng sẽ lọc vòng quay theo hạng của người chưa được công bố.
+Biểu tượng con mắt ở cuối trang mở ô nhập mã. Sau khi backend xác nhận mã đúng, trang tải 24 người đang hoạt động, bắt đầu ở Đội 1 và hiện các nút hạng A, B, C2, C. Chọn hạng sẽ lọc tên và số lượng trên cả vòng quay và tab Danh sách.
 
 Backend xác nhận người công bố theo đội chỉ định và hạng còn suất. Vòng quay dừng ở người backend trả về. Xác nhận sẽ thêm người vào đội. Sau bốn người, trang báo đủ quân số và chuyển sang đội tiếp theo. Tab Kết quả liệt kê tên đã xác nhận theo thứ tự quay. Các nút hạng và tiến độ đội nằm dưới khu vực vòng quay.
 

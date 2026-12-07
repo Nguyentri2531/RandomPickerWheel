@@ -107,7 +107,7 @@ class DrawIntegrationTest {
                 selections.add(selected);
                 progress = client.post()
                         .uri("/api/reveals/{id}/confirm", started.id())
-                        .body(Map.of("name", selected.player().name()))
+                        .body(Map.of("name", selected.player().name(), "selectionId", selected.selectionId()))
                         .retrieve()
                         .body(Progress.class);
             }
@@ -126,6 +126,54 @@ class DrawIntegrationTest {
                 .body(Start.class);
         assertThat(restarted.id()).isNotEqualTo(started.id());
         assertThat(restarted.progress()).isEqualTo(started.progress());
+    }
+
+    @Test
+    void cancelsASelectionWithoutConsumingItAndRejectsStaleConfirmation() {
+        RestClient client = RestClient.create("http://localhost:" + port);
+        var started = client.post()
+                .uri("/api/reveals")
+                .body(Map.of("pin", "1234"))
+                .retrieve()
+                .body(Start.class);
+        var response = client.post().uri("/api/reveals/{id}/next", started.id()).body(Map.of("rank", Rank.A));
+        var first = response.retrieve().body(Selection.class);
+
+        assertThat(client.post()
+                        .uri("/api/reveals/{id}/cancel", started.id())
+                        .body(Map.of("selectionId", first.selectionId()))
+                        .retrieve()
+                        .body(Progress.class))
+                .isEqualTo(started.progress());
+
+        var retry = client.post()
+                .uri("/api/reveals/{id}/next", started.id())
+                .body(Map.of("rank", Rank.A))
+                .retrieve()
+                .body(Selection.class);
+        assertThat(retry.player()).isEqualTo(first.player());
+        assertThat(retry.selectionId()).isNotEqualTo(first.selectionId());
+
+        client.post()
+                .uri("/api/reveals/{id}/cancel", started.id())
+                .body(Map.of("selectionId", first.selectionId()))
+                .retrieve()
+                .toBodilessEntity();
+        assertThatThrownBy(() -> client.post()
+                        .uri("/api/reveals/{id}/confirm", started.id())
+                        .body(Map.of("name", first.player().name(), "selectionId", first.selectionId()))
+                        .retrieve()
+                        .toBodilessEntity())
+                .isInstanceOfSatisfying(
+                        RestClientResponseException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(409));
+        assertThat(client.post()
+                        .uri("/api/reveals/{id}/confirm", started.id())
+                        .body(Map.of("name", retry.player().name(), "selectionId", retry.selectionId()))
+                        .retrieve()
+                        .body(Progress.class)
+                        .availableRanks())
+                .doesNotContain(Rank.A);
     }
 
     @ParameterizedTest

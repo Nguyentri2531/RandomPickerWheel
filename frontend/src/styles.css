@@ -212,6 +212,12 @@ h1, h2, h3, p { margin: 0; }
 .wheel-dialog p {
   margin: 10px 0 20px;
 }
+.wheel-dialog-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
 
 .wheel-overlay-text {
   position: absolute;

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { confirmReveal, nextReveal, rankPoints, startReveal } from './api'
+import { cancelReveal, confirmReveal, nextReveal, rankPoints, startReveal } from './api'
 import type { Rank, RevealPlayer, RevealSelection, RevealSession } from './api'
 import Wheel, { sliceCenterAngle, spinTurnMs, wheelLanding } from './Wheel'
 
 const ranks = Object.keys(rankPoints) as Rank[]
 
 type Tab = 'entries' | 'results'
-type PickedPlayer = { player: RevealPlayer; teamNumber?: number }
+type PickedPlayer = { player: RevealPlayer; teamNumber?: number; selectionId?: string }
 
 export default function App() {
   const [players, setPlayers] = useState<RevealPlayer[]>([])
@@ -16,7 +16,7 @@ export default function App() {
   const [rank, setRank] = useState<Rank>('B')
   const [session, setSession] = useState<RevealSession | null>(null)
   const [selectedRank, setSelectedRank] = useState<Rank>('A')
-  const [revealed, setRevealed] = useState<RevealSelection[]>([])
+  const [revealed, setRevealed] = useState<Pick<RevealSelection, 'player' | 'teamNumber'>[]>([])
   const [selection, setSelection] = useState<PickedPlayer | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -157,15 +157,20 @@ export default function App() {
     return () => window.removeEventListener('keydown', keyDown)
   }, [spinWheel])
 
-  async function confirmSelection() {
+  async function settleSelection(confirm: boolean) {
     if (inFlight.current || !selection) return
     inFlight.current = true
     setBusy(true)
     setError('')
     try {
       const pickedTeam = selection.teamNumber
-      if (session && pickedTeam != null) {
-        const progress = await confirmReveal(session.id, selection.player.name)
+      if (!confirm) {
+        if (session) {
+          if (!selection.selectionId) throw new Error('Backend chưa hỗ trợ hủy lượt quay.')
+          await cancelReveal(session.id, selection.selectionId)
+        }
+      } else if (session && pickedTeam != null) {
+        const progress = await confirmReveal(session.id, selection.player.name, selection.selectionId)
         setSession({ ...session, progress })
         setRevealed((current) => [...current, { player: selection.player, teamNumber: pickedTeam }])
         if (!progress.availableRanks.includes(selectedRank)) setSelectedRank(progress.availableRanks[0] ?? 'A')
@@ -180,10 +185,12 @@ export default function App() {
       }
       setAngle(0)
       setSelection(null)
-      setTab('results')
-      setCollapsed(false)
+      if (confirm) {
+        setTab('results')
+        setCollapsed(false)
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể xác nhận. Hãy thử lại.')
+      setError(reason instanceof Error ? reason.message : 'Không thể xử lý lượt quay. Hãy thử lại.')
     } finally {
       setBusy(false)
       inFlight.current = false
@@ -232,7 +239,7 @@ export default function App() {
               <div className="tablist" role="tablist" aria-label="Danh sách và kết quả" onKeyDown={changeTab}>
                 <button ref={entriesTab} id="entries-tab" type="button" role="tab" aria-controls="entries-panel"
                   aria-selected={tab === 'entries'} tabIndex={tab === 'entries' ? 0 : -1} onClick={() => setTab('entries')}>
-                  Danh sách <span className="tab-badge">{remainingPlayers.length}</span>
+                  Danh sách <span className="tab-badge">{wheelPlayers.length}</span>
                 </button>
                 <button ref={resultsTab} id="results-tab" type="button" role="tab" aria-controls="results-panel"
                   aria-selected={tab === 'results'} tabIndex={tab === 'results' ? 0 : -1} onClick={() => setTab('results')}>
@@ -259,7 +266,6 @@ export default function App() {
                   <ul className="player-list">
                     {wheelPlayers.map((player) => (
                       <li key={player.name}>
-                        <span className={'rank rank-' + player.rank}>{player.rank}</span>
                         <span className="player-name">{player.name}</span>
                         {!session && <button type="button" className="remove" aria-label={'Xóa ' + player.name}
                           disabled={busy || !!selection} onClick={() => {
@@ -273,7 +279,7 @@ export default function App() {
                 {error && !selection && <p className="notice" role="alert">{error}</p>}
                 <button type="button" className="spin-action-button" onClick={spinWheel}
                   disabled={busy || unlocking || !!lastPlayer || activeTeam === null}>
-                  {session ? 'Công bố người chơi' : 'Quay chọn người'}
+                  Quay
                 </button>
               </div>
               <div className="tabpanel" id="results-panel" role="tabpanel" aria-labelledby="results-tab" hidden={tab !== 'results'}>
@@ -324,14 +330,22 @@ export default function App() {
       </footer>
 
       <dialog ref={dialog} className="wheel-dialog" aria-labelledby="wheel-dialog-title"
-        onCancel={(event) => { if (selection) event.preventDefault(); else setNotice('') }}>
+        onCancel={(event) => {
+          if (selection) {
+            event.preventDefault()
+            void settleSelection(false)
+          } else {
+            setNotice('')
+          }
+        }}>
         <h2 id="wheel-dialog-title">{selection ? selection.player.name : 'Vòng quay'}</h2>
-        {selection
-          ? <p>Hạng {selection.player.rank}{selection.teamNumber != null && ' · Đội ' + selection.teamNumber}</p>
-          : <p>{notice}</p>}
+        {!selection && <p>{notice}</p>}
         {selection && error && <p className="notice" role="alert">{error}</p>}
         {selection
-          ? <button type="button" className="pill-button" disabled={busy} onClick={confirmSelection}>Xác nhận</button>
+          ? <div className="wheel-dialog-actions">
+              <button type="button" className="pill-button" disabled={busy} onClick={() => settleSelection(true)}>Xác nhận</button>
+              <button type="button" className="pill-button" disabled={busy} onClick={() => settleSelection(false)}>Hủy</button>
+            </div>
           : <button type="button" className="pill-button" onClick={() => setNotice('')}>Đóng</button>}
       </dialog>
     </div>

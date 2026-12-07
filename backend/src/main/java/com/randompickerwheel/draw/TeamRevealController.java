@@ -37,7 +37,12 @@ class TeamRevealController {
 
     @PostMapping("/{id}/confirm")
     TeamRevealService.Progress confirm(@PathVariable UUID id, @Valid @RequestBody ConfirmRequest request) {
-        return service.confirm(id, request.name());
+        return service.confirm(id, request.name(), request.selectionId());
+    }
+
+    @PostMapping("/{id}/cancel")
+    TeamRevealService.Progress cancel(@PathVariable UUID id, @Valid @RequestBody CancelRequest request) {
+        return service.cancel(id, request.selectionId());
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -50,5 +55,7 @@ class TeamRevealController {
 
     record NextRequest(@NotNull Rank rank) {}
 
-    record ConfirmRequest(@NotBlank @Size(max = 80) String name) {}
+    record ConfirmRequest(@NotBlank @Size(max = 80) String name, UUID selectionId) {}
+
+    record CancelRequest(@NotNull UUID selectionId) {}
 }
