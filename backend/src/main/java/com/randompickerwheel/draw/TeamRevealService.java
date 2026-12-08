@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,7 @@ class TeamRevealService {
     private static final int TEAM_COUNT = 6;
     private static final int TEAM_SIZE = 4;
     private static final Duration SESSION_TTL = Duration.ofHours(2);
+    private static final List<Rank> REVEAL_RANKS = List.of(Rank.A, Rank.B, Rank.C, Rank.C2);
 
     private final DrawRepository repository;
     private final TeamBalancer balancer;
@@ -62,7 +64,7 @@ class TeamRevealService {
         }
         sessions.values().removeIf(session -> !session.expiresAt.isAfter(now));
         UUID id = UUID.randomUUID();
-        var session = new Session(teams, now.plus(SESSION_TTL));
+        var session = new Session(revealOrder(teams), now.plus(SESSION_TTL));
         sessions.put(id, session);
         return new Start(
                 id,
@@ -115,6 +117,20 @@ class TeamRevealService {
                 HttpStatus.CONFLICT, "Danh sách đã lưu phải có 6 đội hợp lệ, mỗi đội đúng 4 người.");
     }
 
+    private List<Player> revealOrder(List<Team> teams) {
+        List<Player> order = new ArrayList<>();
+        for (Rank rank : REVEAL_RANKS) {
+            for (Team team : teams) {
+                var players = team.players().stream().filter(player -> player.rank() == rank);
+                if (rank == Rank.A || rank == Rank.C) {
+                    players = players.limit(1);
+                }
+                order.addAll(players.toList());
+            }
+        }
+        return List.copyOf(order);
+    }
+
     record RevealPlayer(String name, Rank rank) {
         private static RevealPlayer from(Player player) {
             return new RevealPlayer(player.name(), player.rank());
@@ -128,30 +144,23 @@ class TeamRevealService {
     record Selection(UUID selectionId, int teamNumber, RevealPlayer player) {}
 
     private static final class Session {
-        private final List<Team> teams;
+        private final List<Player> order;
         private final Instant expiresAt;
         private final Map<String, UUID> confirmed = new HashMap<>();
-        private int teamIndex;
+        private int position;
         private Selection pending;
 
-        private Session(List<Team> teams, Instant expiresAt) {
-            this.teams = teams;
+        private Session(List<Player> order, Instant expiresAt) {
+            this.order = order;
             this.expiresAt = expiresAt;
         }
 
-        private List<Player> remaining() {
-            return teams.get(teamIndex).players().stream()
-                    .filter(player -> !confirmed.containsKey(player.name()))
-                    .toList();
-        }
-
         private Progress progress() {
-            if (teamIndex == teams.size()) {
+            if (position == order.size()) {
                 return new Progress(null, List.of());
             }
-            return new Progress(
-                    teams.get(teamIndex).number(),
-                    remaining().stream().map(Player::rank).distinct().sorted().toList());
+            Player player = order.get(position);
+            return new Progress(player.fixedTeamNumber(), List.of(player.rank()));
         }
 
         private synchronized Selection next(Rank rank) {
@@ -161,14 +170,14 @@ class TeamRevealService {
                 }
                 return pending;
             }
-            if (teamIndex == teams.size()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã công bố đủ các đội.");
+            if (position == order.size()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã quay xong các hạng.");
             }
-            Player player = remaining().stream()
-                    .filter(entry -> entry.rank() == rank)
-                    .findFirst()
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Đội này đã đủ hạng đó."));
-            pending = new Selection(UUID.randomUUID(), teams.get(teamIndex).number(), RevealPlayer.from(player));
+            Player player = order.get(position);
+            if (player.rank() != rank) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Hãy quay hạng " + player.rank() + " trước.");
+            }
+            pending = new Selection(UUID.randomUUID(), player.fixedTeamNumber(), RevealPlayer.from(player));
             return pending;
         }
 
@@ -184,9 +193,7 @@ class TeamRevealService {
             }
             confirmed.put(name, pending.selectionId());
             pending = null;
-            if (remaining().isEmpty()) {
-                teamIndex++;
-            }
+            position++;
             return progress();
         }
 

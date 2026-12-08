@@ -13,7 +13,7 @@ Trang mở ở chế độ chọn người tự do. Người dùng nhập tên v
 
 Biểu tượng con mắt ở cuối trang mở ô nhập mã. Sau khi backend xác nhận mã đúng, trang tải 24 người đang hoạt động, bắt đầu ở Đội 1 và hiện các nút hạng A, B, C2, C. Chọn hạng sẽ lọc tên và số lượng trên cả vòng quay và tab Danh sách.
 
-Backend xác nhận người công bố theo đội chỉ định và hạng còn suất. Vòng quay dừng ở người backend trả về. Xác nhận sẽ thêm người vào đội. Sau bốn người, trang tự chuyển sang đội tiếp theo. Sau khi đủ quân số đội cuối, vòng quay dừng và tab Kết quả vẫn hiển thị tên đã xác nhận theo thứ tự quay. Trong khi công bố, các nút hạng và tiến độ đội nằm dưới khu vực vòng quay.
+Backend công bố theo thứ tự hạng A, B, C rồi C2. Trong mỗi hạng, trang tự đi qua các đội có người thuộc hạng đó theo số đội tăng dần. Hạng A và C công bố tối đa một người mỗi đội, phần dư để ban tổ chức xử lý bên ngoài. Hạng B và C2 công bố theo các chỉ định đã lưu. Vòng quay dừng khi hết lượt theo thứ tự này. Tab Kết quả vẫn hiển thị tên đã xác nhận theo thứ tự quay. Các nút hạng và tiến độ đội nằm dưới khu vực vòng quay.
 
 Tải lại trang sẽ mở chế độ chọn người tự do. Nhập lại mã sẽ bắt đầu phiên công bố mới từ Đội 1. Phiên công bố chỉ lưu tiến độ tạm thời và đọc đội hình từ dữ liệu đã gán.
 

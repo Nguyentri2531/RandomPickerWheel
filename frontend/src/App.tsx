@@ -5,6 +5,7 @@ import type { Rank, RevealPlayer, RevealSelection, RevealSession } from './api'
 import Wheel, { sliceCenterAngle, spinTurnMs, wheelLanding } from './Wheel'
 
 const ranks = Object.keys(rankPoints) as Rank[]
+const revealRanks: Rank[] = ['A', 'B', 'C', 'C2']
 
 type Tab = 'entries' | 'results'
 type PickedPlayer = { player: RevealPlayer; teamNumber?: number; selectionId?: string }
@@ -93,7 +94,7 @@ export default function App() {
       return
     }
     if (session && !session.progress.availableRanks.includes(selectedRank)) {
-      setNotice('Hãy chọn một hạng còn suất trong đội hiện tại.')
+      setNotice('Hãy quay hạng ' + session.progress.availableRanks.join(', ') + ' trước.')
       return
     }
 
@@ -173,7 +174,8 @@ export default function App() {
         const progress = await confirmReveal(session.id, selection.player.name, selection.selectionId)
         setSession({ ...session, progress })
         setRevealed((current) => [...current, { player: selection.player, teamNumber: pickedTeam }])
-        if (!progress.availableRanks.includes(selectedRank)) setSelectedRank(progress.availableRanks[0] ?? 'A')
+        const nextRank = progress.availableRanks[0]
+        if (nextRank) setSelectedRank(nextRank)
       } else {
         setPlayers((current) => current.filter((player) => player.name !== selection.player.name))
         setManualResults((current) => [...current, selection])
@@ -287,10 +289,10 @@ export default function App() {
         </aside>
       </main>
 
-      {session && activeTeam !== null && (
+      {session && (
         <section className="reveal-controls" aria-label="Điều khiển công bố">
           <div className="reveal-ranks" role="group" aria-label="Chọn hạng người chơi">
-            {ranks.map((item) => (
+            {revealRanks.map((item) => (
               <button key={item} type="button" className={'rank rank-' + item}
                 aria-pressed={selectedRank === item} disabled={busy || !!selection}
                 onClick={() => { setSelectedRank(item); setAngle(0) }}>
@@ -298,11 +300,13 @@ export default function App() {
               </button>
             ))}
           </div>
-          <p className="wheel-status" aria-live="polite">
-            {'Đội ' + activeTeam + ' · '
-              + revealed.filter((entry) => entry.teamNumber === activeTeam).length + '/' + session.teamSize
-              + ' người · Hạng còn suất: ' + session.progress.availableRanks.join(', ')}
-          </p>
+          {activeTeam !== null && (
+            <p className="wheel-status" aria-live="polite">
+              {'Đội ' + activeTeam + ' · '
+                + revealed.filter((entry) => entry.teamNumber === activeTeam).length + '/' + session.teamSize
+                + ' người · Hạng đang quay: ' + session.progress.availableRanks.join(', ')}
+            </p>
+          )}
         </section>
       )}
 

@@ -70,7 +70,7 @@ class DrawIntegrationTest {
     @Sql(
             statements = "DELETE FROM players WHERE name = 'Người nghỉ'",
             executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
-    void revealsEveryFixedTeamInOrderAndRestartsWithANewSession() {
+    void revealsByRankAndLeavesSurplusPlayersOutOfTheDraw() {
         RestClient client = RestClient.create("http://localhost:" + port);
         assertThatThrownBy(() -> client.post()
                         .uri("/api/reveals")
@@ -93,10 +93,15 @@ class DrawIntegrationTest {
         assertThat(started.teamSize()).isEqualTo(4);
         var progress = started.progress();
         var selections = new ArrayList<Selection>();
-        for (int team = 1; team <= 6; team++) {
-            assertThat(progress.teamNumber()).isEqualTo(team);
-            for (int seat = 0; seat < 4; seat++) {
-                var rank = progress.availableRanks().getFirst();
+        var teamsByRank = Map.of(
+                Rank.A, List.of(1, 2, 3, 4, 5, 6),
+                Rank.B, List.of(1, 2, 3, 4, 6, 6),
+                Rank.C, List.of(1, 2, 3, 4, 5, 6),
+                Rank.C2, List.of(1, 2, 3, 4));
+        for (var rank : List.of(Rank.A, Rank.B, Rank.C, Rank.C2)) {
+            for (int team : teamsByRank.get(rank)) {
+                assertThat(progress.teamNumber()).isEqualTo(team);
+                assertThat(progress.availableRanks()).containsExactly(rank);
                 var selected = client.post()
                         .uri("/api/reveals/{id}/next", started.id())
                         .body(Map.of("rank", rank))
@@ -113,7 +118,11 @@ class DrawIntegrationTest {
             }
         }
         assertThat(progress.teamNumber()).isNull();
-        assertThat(selections).extracting(Selection::player).containsExactlyInAnyOrderElementsOf(started.players());
+        var selectedPlayers = selections.stream().map(Selection::player).toList();
+        assertThat(selectedPlayers).hasSize(22).doesNotHaveDuplicates();
+        assertThat(started.players().stream().filter(player -> !selectedPlayers.contains(player)))
+                .extracting(TeamRevealService.RevealPlayer::rank)
+                .containsExactlyInAnyOrder(Rank.A, Rank.C);
         assertThat(selections.stream()
                         .filter(entry -> entry.teamNumber() == 1)
                         .map(entry -> entry.player().name()))
@@ -136,8 +145,19 @@ class DrawIntegrationTest {
                 .body(Map.of("pin", "1234"))
                 .retrieve()
                 .body(Start.class);
-        var response = client.post().uri("/api/reveals/{id}/next", started.id()).body(Map.of("rank", Rank.A));
-        var first = response.retrieve().body(Selection.class);
+        assertThatThrownBy(() -> client.post()
+                        .uri("/api/reveals/{id}/next", started.id())
+                        .body(Map.of("rank", Rank.B))
+                        .retrieve()
+                        .toBodilessEntity())
+                .isInstanceOfSatisfying(
+                        RestClientResponseException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(409));
+        var first = client.post()
+                .uri("/api/reveals/{id}/next", started.id())
+                .body(Map.of("rank", Rank.A))
+                .retrieve()
+                .body(Selection.class);
 
         assertThat(client.post()
                         .uri("/api/reveals/{id}/cancel", started.id())
@@ -171,9 +191,8 @@ class DrawIntegrationTest {
                         .uri("/api/reveals/{id}/confirm", started.id())
                         .body(Map.of("name", retry.player().name(), "selectionId", retry.selectionId()))
                         .retrieve()
-                        .body(Progress.class)
-                        .availableRanks())
-                .doesNotContain(Rank.A);
+                        .body(Progress.class))
+                .isEqualTo(new Progress(2, List.of(Rank.A)));
     }
 
     @ParameterizedTest
