@@ -26,7 +26,7 @@ Trả `201` gồm `id`, `createdAt`, `scoreGap` và `teams`. Mỗi đội có `n
 ## Công bố đội hình đã lưu
 
 - `POST /api/reveals` nhận `pin` gồm bốn chữ số. Khi mã đúng, trả mã phiên `id`, cấu hình, danh sách tên và hạng, cùng tiến độ hiện tại. Backend giữ thông tin đội chỉ định trong phiên.
-- `POST /api/reveals/{id}/next` nhận `rank` và trả một người thuộc hạng đó trong đội hiện tại cùng mã `selectionId`. Gọi lại cùng hạng khi lượt còn chờ sẽ trả cùng lượt.
+- `POST /api/reveals/{id}/next` nhận `rank` trong `availableRanks` và trả người tiếp theo cùng mã `selectionId`. Các lượt đi theo hạng A, B, C, C2 rồi theo số đội trong từng hạng. Gọi lại cùng hạng khi lượt còn chờ sẽ trả cùng lượt.
 - `POST /api/reveals/{id}/confirm` nhận `name` và `selectionId` của lượt cần xác nhận. Trả tiến độ gồm `teamNumber` và `availableRanks`. `teamNumber` là `null` khi hoàn thành. Phiên bản giao diện cũ có thể gửi riêng `name`.
 - `POST /api/reveals/{id}/cancel` nhận `selectionId` và hủy lượt đang chờ. API trả tiến độ hiện tại và giữ nguyên quân số. Yêu cầu hủy lặp lại không ảnh hưởng đến lượt mới.
 
